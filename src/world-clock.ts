@@ -17,9 +17,6 @@ const localFormat = new Intl.DateTimeFormat(undefined, {
 const localDateFormat = new Intl.DateTimeFormat(undefined, {
   timeZone: localZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
 });
-const localMinuteFormat = new Intl.DateTimeFormat(undefined, {
-  timeZone: localZone, minute: 'numeric', second: 'numeric', hourCycle: 'h23',
-});
 function nearestCity(latitude: number, longitude: number): TimezoneCity {
   const radians = Math.PI / 180;
   let closest = cities[0];
@@ -43,14 +40,12 @@ export function initWorldClock(map: HTMLElement) {
   const localTime = element('local-time');
   const utcTime = element('utc-time');
   const localDate = element<HTMLTimeElement>('local-date');
-  const hand = document.querySelector('#minute-hand');
   const tooltip = element('city-tooltip');
   const cityTime = element<HTMLTimeElement>('city-time');
   const cityDate = element<HTMLTimeElement>('city-date');
   const cityZone = element('city-zone');
   const cityName = element('city-name');
   const cityOffset = element('city-offset');
-  if (!hand) throw new Error('Missing world clock minute hand');
   const ticks = Array.from({ length: 24 }, (_, hour) => {
     const tick = document.createElement('span');
     tick.className = hour % 6 === 0 ? 'major' : '';
@@ -112,11 +107,6 @@ export function initWorldClock(map: HTMLElement) {
     utcTime.textContent = `${date.toISOString().slice(11, 19)} UTC`;
     localDate.dateTime = date.toISOString();
     localDate.textContent = localDateFormat.format(date);
-    const localClock = localMinuteFormat.formatToParts(date);
-    const minute = Number(localClock.find((part) => part.type === 'minute')?.value);
-    const seconds = Number(localClock.find((part) => part.type === 'second')?.value);
-    hand.setAttribute('transform', `rotate(${minute * 6 + seconds / 10} 24 24)`);
-
     ticks.forEach((tick, index) => {
       const fraction = (index + 0.5) / ticks.length;
       const longitude = longitudeAtMapFraction(fraction, 0);
