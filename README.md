@@ -21,7 +21,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It fills the larg
 
 | Information | Time represented | Important limit |
 | --- | --- | --- |
-| Sunlight and subsolar marker | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
+| Sunlight and day/night boundary | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Weather, clouds, and natural events | Not included in this release | No weather freshness or severity claims |

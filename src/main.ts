@@ -89,8 +89,6 @@ async function draw() {
       element('loading').hidden = true;
       error.hidden = true;
       lastError = '';
-      const sun = solarPosition(date);
-      element('solar-summary').textContent = `Sun overhead: ${Math.abs(sun.latitude).toFixed(1)}°${sun.latitude >= 0 ? 'N' : 'S'} / ${Math.abs(sun.longitude).toFixed(1)}°${sun.longitude >= 0 ? 'E' : 'W'}`;
     }
   } catch (cause) {
     element('loading').hidden = true;

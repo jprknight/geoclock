@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seasonalBlend, solarElevation, solarPosition } from './solar';
 
 describe('solar illumination', () => {
-  it('places the subsolar point near Greenwich at the 2024 March equinox noon', () => {
+  it('calculates equinox sunlight near Greenwich at noon', () => {
     const sun = solarPosition(new Date('2024-03-20T12:00:00Z'));
     expect(Math.abs(sun.latitude)).toBeLessThan(0.2);
     expect(sun.longitude).toBeGreaterThan(1.5);

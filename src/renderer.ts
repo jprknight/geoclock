@@ -84,17 +84,6 @@ export class EarthRenderer {
       }
     }
     this.ctx.putImageData(this.frame, 0, 0);
-    this.ctx.beginPath();
-    const x = (sun.longitude + 180) / 360 * WIDTH;
-    const y = (90 - sun.latitude) / 180 * HEIGHT;
-    this.ctx.arc(x, y, 5, 0, 2 * Math.PI);
-    this.ctx.strokeStyle = '#fff2b0';
-    this.ctx.lineWidth = 1.5;
-    this.ctx.stroke();
-    this.ctx.beginPath();
-    this.ctx.arc(x, y, 1.5, 0, 2 * Math.PI);
-    this.ctx.fillStyle = '#fff2b0';
-    this.ctx.fill();
     this.ready = true;
     return true;
   }

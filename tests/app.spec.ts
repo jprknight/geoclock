@@ -6,8 +6,9 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
-  await expect(page.locator('#mode')).toHaveText('LIVE');
+  await expect(page.locator('#solar-summary')).toHaveCount(0);
+  await expect(page.locator('#mode')).toHaveCount(0);
+  await expect(page.locator('#clock')).toContainText('UTC');
   await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
   await page.keyboard.press('t');
   await expect(page.locator('#about')).toBeHidden();
@@ -34,6 +35,20 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('the map renders no Sun or Moon overhead-position marker', async ({ page }) => {
+  await page.addInitScript(() => {
+    const originalArc = CanvasRenderingContext2D.prototype.arc;
+    CanvasRenderingContext2D.prototype.arc = function (...args) {
+      document.documentElement.dataset.mapArcCalls = String(Number(document.documentElement.dataset.mapArcCalls ?? 0) + 1);
+      return originalArc.apply(this, args);
+    };
+  });
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#solar-summary')).toHaveCount(0);
+  expect(await page.locator('html').getAttribute('data-map-arc-calls')).toBeNull();
+});
+
 test('a complete seasonal atlas survives an offline reload on a project subpath', async ({ page, context }) => {
   page.on('requestfailed', (request) => console.error('Request failed:', request.url(), request.failure()?.errorText));
   page.on('pageerror', (error) => console.error('Browser error:', error.message));
@@ -47,9 +62,9 @@ test('a complete seasonal atlas survives an offline reload on a project subpath'
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#mode')).toHaveText('LIVE');
+  await expect(page.locator('#clock')).toContainText('UTC');
   await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
-  await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
+  await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#error')).toBeHidden();
 });
 
@@ -61,7 +76,7 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await page.unroute('**/textures/*.jpg');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
+  await expect(page.locator('#solar-summary')).toHaveCount(0);
 });
 
 test('the map fills the viewport without changing its 2:1 proportions', async ({ page }) => {

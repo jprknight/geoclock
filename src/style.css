@@ -17,7 +17,6 @@ footer::before { top: -20px; bottom: -26px; background: linear-gradient(0deg, #0
 .subtitle { display: block; font-size: 9px; color: #8b9fac; letter-spacing: .22em; padding-top: 5px; }
 .orbit { display: block; border: 1px solid #99dfcf; width: 31px; height: 31px; border-radius: 50%; background: linear-gradient(90deg, #1a3b48 50%, #8fdacb 50%); }
 .clock { text-align: right; display: grid; gap: 6px; font-size: 12px; }
-#mode { color: #9ce6d0; letter-spacing: .2em; font-size: 10px; }
 #clock { font-variant-numeric: tabular-nums; }
 #connection { color: #8b9fac; font-size: 10px; }
 #map-stage { position: relative; flex: none; margin: 0 auto; width: min(100vw, calc(100svh * 2)); width: min(100vw, calc(100dvh * 2)); max-width: 100%; aspect-ratio: 2; box-shadow: 0 0 100px #1d45552b; }
@@ -27,8 +26,7 @@ footer::before { top: -20px; bottom: -26px; background: linear-gradient(0deg, #0
 #location:empty { display: none; }
 .caption { font-size: 9px; letter-spacing: .2em; line-height: 1.8; margin: 0; }
 .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9ce6d0; margin-right: 7px; }
-#solar-summary, .provenance { display: block; letter-spacing: normal; color: #8b9fac; font-size: 10px; }
-#solar-summary { color: #c4d6db; margin-top: 5px; }
+.provenance { display: block; letter-spacing: normal; color: #8b9fac; font-size: 10px; }
 nav { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
 nav button { font-size: 11px; }
 kbd { color: #8ca4b3; font-family: inherit; font-size: 10px; border: 1px solid #ffffff20; padding: 1px 4px; border-radius: 3px; margin-left: 4px; }
