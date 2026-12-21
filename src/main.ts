@@ -165,7 +165,7 @@ element('screenshot').onclick = () => {
   ctx.drawImage(canvas, 0, 0);
   ctx.fillStyle = '#d7e4ea';
   ctx.font = '12px sans-serif';
-  ctx.fillText(`Earth Sunlight Map | ${dateFormat.format(imageDate)} UTC | Calculated sunlight`, 15, canvas.height + 20);
+  ctx.fillText(`GeoClock | ${dateFormat.format(imageDate)} UTC | Calculated sunlight`, 15, canvas.height + 20);
   ctx.fillStyle = '#8b9fac';
   ctx.fillText('NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.', 15, canvas.height + 39);
   exportCanvas.toBlob((blob) => {
@@ -173,7 +173,7 @@ element('screenshot').onclick = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `earth-${imageDate.toISOString().replaceAll(':', '-')}.png`;
+    link.download = `geoclock-${imageDate.toISOString().replaceAll(':', '-')}.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });

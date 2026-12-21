@@ -6,41 +6,43 @@
     <meta name="theme-color" content="#111214">
     <meta name="description" content="A quiet, fullscreen window onto Earth's sunlight, seasonal surface colors, and night lights.">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
-    <title>Earth Sunlight Map</title>
+    <title>GeoClock</title>
   </head>
   <body>
     <main>
-      <div class="clock-case">
-        <header class="clock-face">
-          <div class="clock-brand"><h1>Earth Sunlight</h1><span>WORLD CLOCK</span></div>
-          <div class="face-readout">
-            <svg class="minute-dial" viewBox="0 0 48 48" aria-hidden="true">
-              <circle cx="24" cy="24" r="23" fill="#1b1d20" stroke="#9ca0a2"/>
-              <path d="M24 4v5m0 30v5M4 24h5m30 0h5M14 7l2 4m16 26 2 4M7 14l4 2m26 16 4 2M34 7l-2 4M16 37l-2 4M41 14l-4 2M11 32l-4 2" fill="none" stroke="#bfc0b8"/>
-              <path id="minute-hand" d="M24 28V11" stroke="#ece7d5" stroke-width="2" stroke-linecap="round"/>
-              <circle cx="24" cy="24" r="2" fill="#ece7d5"/>
-            </svg>
+      <div class="clock-view">
+        <div class="clock-case">
+          <header class="clock-face">
+            <h1 class="clock-brand">GeoClock</h1>
+            <div class="face-readout">
+              <svg class="minute-dial" viewBox="0 0 48 48" aria-hidden="true">
+                <circle cx="24" cy="24" r="23" fill="#1b1d20" stroke="#9ca0a2"/>
+                <path d="M24 4v5m0 30v5M4 24h5m30 0h5M14 7l2 4m16 26 2 4M7 14l4 2m26 16 4 2M34 7l-2 4M16 37l-2 4M41 14l-4 2M11 32l-4 2" fill="none" stroke="#bfc0b8"/>
+                <path id="minute-hand" d="M24 28V11" stroke="#ece7d5" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="24" cy="24" r="2" fill="#ece7d5"/>
+              </svg>
+            </div>
+          </header>
+          <div class="hour-strip" role="img" aria-label="Approximate local solar time along longitude, not civil time zones">
+            <div id="hour-ticks" aria-hidden="true"></div>
           </div>
-        </header>
-        <div class="hour-strip" role="img" aria-label="Approximate local solar time along longitude, not civil time zones">
-          <div id="hour-ticks" aria-hidden="true"></div>
-        </div>
-        <div id="map-stage">
-          <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, and night lights"></canvas>
-          <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
-          <div id="city-tooltip" role="tooltip" hidden>
-            <time id="city-time"></time>
-            <time id="city-date"></time>
-            <strong id="city-zone"></strong>
-            <span id="city-name"></span>
-            <span id="city-offset"></span>
+          <div id="map-stage">
+            <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, and night lights"></canvas>
+            <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
+            <div id="city-tooltip" role="tooltip" hidden>
+              <time id="city-time"></time>
+              <time id="city-date"></time>
+              <strong id="city-zone"></strong>
+              <span id="city-name"></span>
+              <span id="city-offset"></span>
+            </div>
+            <div class="map-clock-overlay" aria-label="Current time">
+              <div class="local-clock"><time id="local-time"></time><time id="utc-time"></time></div>
+              <time id="local-date"></time>
+            </div>
+            <p id="loading" role="status">Bringing Earth into view...</p>
+            <output id="location" aria-live="polite"></output>
           </div>
-          <div class="map-clock-overlay" aria-label="Current time">
-            <div class="local-clock"><time id="local-time"></time><time id="utc-time"></time></div>
-            <time id="local-date"></time>
-          </div>
-          <p id="loading" role="status">Bringing Earth into view...</p>
-          <output id="location" aria-live="polite"></output>
         </div>
       </div>
       <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>

@@ -4,6 +4,8 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
+  await expect(page).toHaveTitle('GeoClock');
+  await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#solar-summary')).toHaveCount(0);
@@ -26,7 +28,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.keyboard.press('Escape');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  expect((await download).suggestedFilename()).toMatch(/^earth-.*\.png$/);
+  expect((await download).suggestedFilename()).toMatch(/^geoclock-.*\.png$/);
   await page.locator('#earth').click({ position: { x: 100, y: 100 } });
   await expect(page.locator('#location')).toContainText('Sun altitude');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -79,29 +81,35 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await expect(page.locator('#solar-summary')).toHaveCount(0);
 });
 
-test('the map fills the viewport without changing its 2:1 proportions', async ({ page }) => {
+test('the complete 2:1 map uses the available space without covering the controls', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
-    { width: 320, height: 568 },
+  for (const { minMapWidth, ...viewport } of [
+    { width: 1440, height: 900, minMapWidth: 1430 },
+    { width: 1920, height: 1080, minMapWidth: 1900 },
+    { width: 2560, height: 1080, minMapWidth: 1930 },
+    { width: 390, height: 844, minMapWidth: 380 },
+    { width: 844, height: 390, minMapWidth: 560 },
+    { width: 667, height: 375, minMapWidth: 530 },
+    { width: 568, height: 320, minMapWidth: 420 },
+    { width: 320, height: 568, minMapWidth: 310 },
   ]) {
-    await page.setViewportSize(viewport);
-    const map = await page.locator('#map-stage').boundingBox();
-    const frame = await page.locator('.clock-case').boundingBox();
-    expect(map).not.toBeNull();
-    expect(frame).not.toBeNull();
-    const mobile = viewport.width <= 760;
-    const frameWidth = Math.min(viewport.width - 32, viewport.height * 2 - (mobile ? 214 : 256));
-    const frameInset = mobile ? 14 : 20;
-    expect(frame!.width).toBeCloseTo(frameWidth, 0);
-    expect(map!.width).toBeCloseTo(frameWidth - frameInset, 0);
-    expect(map!.height).toBeCloseTo(map!.width / 2, 0);
-    expect(map!.x).toBeCloseTo(frame!.x + (frame!.width - map!.width) / 2, 0);
-    expect(map!.y).toBeGreaterThan(frame!.y);
-    expect(map!.y + map!.height).toBeLessThan(frame!.y + frame!.height);
+    await test.step(`${viewport.width} x ${viewport.height}`, async () => {
+      await page.setViewportSize(viewport);
+      const [map, frame, controls] = await Promise.all([
+        page.locator('#earth').boundingBox(),
+        page.locator('.clock-case').boundingBox(),
+        page.locator('.chrome').boundingBox(),
+      ]);
+      if (!map || !frame || !controls) throw new Error('Expected the map, frame, and controls to be visible');
+      expect(map.width).toBeGreaterThanOrEqual(minMapWidth);
+      expect(map.height).toBeCloseTo(map.width / 2, 0);
+      expect(frame.x).toBeGreaterThanOrEqual(0);
+      expect(frame.x + frame.width).toBeLessThanOrEqual(viewport.width);
+      expect(frame.y).toBeGreaterThanOrEqual(0);
+      expect(frame.y + frame.height).toBeLessThanOrEqual(controls.y);
+      expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height);
+      expect(Math.min(viewport.width - frame.width, controls.y - frame.height)).toBeLessThan(1);
+    });
   }
 });

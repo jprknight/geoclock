@@ -1,4 +1,4 @@
-# Earth Sunlight Map
+# GeoClock
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 

@@ -1,4 +1,4 @@
-name: Deploy Earth Sunlight Map
+name: Deploy GeoClock
 
 on:
   push:
