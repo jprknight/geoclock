@@ -78,10 +78,8 @@ const renderer = (() => {
 
 function updateTime() {
   displayed = new Date();
-  const centerLongitude = solarPosition(displayed).longitude;
   worldClock.update(displayed);
-  cities.updateCenterLongitude(centerLongitude);
-  storms.updateCenterLongitude(centerLongitude);
+  storms.updateCenterLongitude(solarPosition(displayed).longitude);
 }
 
 async function draw() {
@@ -90,6 +88,7 @@ async function draw() {
   try {
     if (await renderer.draw(date, settings.lights, settings.brightness)) {
       renderedDate = date;
+      cities.updateCenterLongitude(solarPosition(date).longitude);
       element('loading').hidden = true;
       error.hidden = true;
       lastError = '';
@@ -199,9 +198,7 @@ element('screenshot').onclick = () => {
   const scale = canvas.width / mapBounds.width;
   const stripHeight = Math.round(stripBounds.height * scale);
   const markers = element('storm-markers').querySelectorAll<HTMLButtonElement>('.storm-marker');
-  const cityOverlay = element('city-markers');
-  const cityMarkers = cityOverlay.hidden ? [] : Array.from(cityOverlay.querySelectorAll<HTMLButtonElement>('.city-marker'))
-    .filter((marker) => getComputedStyle(marker).display !== 'none');
+  const cityMarkers = cities.visibleMarkers();
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
@@ -275,9 +272,9 @@ element('screenshot').onclick = () => {
     ctx.stroke();
     ctx.fillStyle = '#080e18';
   }
-  for (const marker of cityMarkers) {
-    const bounds = marker.getBoundingClientRect();
-    const style = getComputedStyle(marker);
+  for (const { dot, label } of cityMarkers) {
+    const bounds = label.getBoundingClientRect();
+    const style = getComputedStyle(label);
     const x = (bounds.left - mapBounds.left) * scale;
     const y = stripHeight + (bounds.top - mapBounds.top) * scale;
     const width = bounds.width * scale;
@@ -289,16 +286,25 @@ element('screenshot').onclick = () => {
     ctx.roundRect(x, y, width, height, Number.parseFloat(style.borderTopLeftRadius) * scale);
     ctx.fill();
     ctx.stroke();
-    const paddingLeft = Number.parseFloat(style.paddingLeft) * scale;
-    ctx.fillStyle = '#e5ce96';
-    ctx.beginPath();
-    ctx.arc(x + paddingLeft + 2 * scale, y + height / 2, 2 * scale, 0, Math.PI * 2);
-    ctx.fill();
     ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
     ctx.fillStyle = style.color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(marker.textContent ?? '', x + paddingLeft + 8 * scale, y + height / 2);
+    ctx.fillText(label.textContent ?? '',
+      x + (Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft)) * scale,
+      y + height / 2);
+
+    const dotBounds = dot.getBoundingClientRect();
+    const dotStyle = getComputedStyle(dot);
+    ctx.fillStyle = dotStyle.backgroundColor;
+    ctx.strokeStyle = dotStyle.borderTopColor;
+    ctx.lineWidth = Number.parseFloat(dotStyle.borderTopWidth) * scale;
+    ctx.beginPath();
+    ctx.arc((dotBounds.left + dotBounds.width / 2 - mapBounds.left) * scale,
+      stripHeight + (dotBounds.top + dotBounds.height / 2 - mapBounds.top) * scale,
+      (dotBounds.width * scale - ctx.lineWidth) / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   const clockOverlay = element('map-clock-overlay');

@@ -27,7 +27,13 @@ export function initCityLayer(
     const marker = document.createElement('button');
     marker.type = 'button';
     marker.className = 'city-marker';
-    marker.textContent = city.city;
+    const dot = document.createElement('span');
+    dot.className = 'city-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'city-label';
+    label.textContent = city.city;
+    marker.append(dot, label);
     marker.title = `Show local time in ${city.city}`;
     marker.setAttribute('aria-label', `Local time in ${city.city}`);
     marker.setAttribute('aria-controls', 'city-tooltip');
@@ -47,14 +53,16 @@ export function initCityLayer(
       if (event.pointerType === 'touch') display();
     });
     overlay.append(marker);
-    return { marker, city };
+    return { marker, dot, label, city };
   });
   overlay.hidden = true;
 
   function reposition(centerLongitude: number) {
     for (const { marker, city } of markers) {
-      marker.style.left = `${mapFractionAtLongitude(city.longitude, centerLongitude) * 100}%`;
+      const fraction = mapFractionAtLongitude(city.longitude, centerLongitude);
+      marker.style.left = `${fraction * 100}%`;
       marker.style.top = `${(90 - city.latitude) / 180 * 100}%`;
+      marker.classList.toggle('label-left', fraction > 0.75);
     }
   }
 
@@ -64,6 +72,9 @@ export function initCityLayer(
     },
     updateCenterLongitude(longitude: number) {
       reposition(longitude);
+    },
+    visibleMarkers() {
+      return markers.filter(({ marker }) => marker.getClientRects().length > 0);
     },
   };
 }
