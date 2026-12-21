@@ -11,6 +11,7 @@ A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere cen
 - Hover or tap the map for local civil time, DST, and date at the nearest IANA reference location.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
+- Optional, off-by-default major-city labels that roll with the map and show each city's local time on hover or tap.
 - Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, time scale, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.

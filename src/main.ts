@@ -2,6 +2,7 @@ import './style.css';
 import { element } from './dom';
 import { longitudeAtMapFraction, solarElevation, solarPosition } from './solar';
 import { EarthRenderer } from './renderer';
+import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
 import { initWorldClock } from './world-clock';
 
@@ -14,7 +15,8 @@ const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const about = element('about');
 const stormPanel = element('storm-panel');
-const updateWorldClock = initWorldClock(element('map-stage'));
+const worldClock = initWorldClock(element('map-stage'));
+const cities = initCityLayer(element('map-stage'), (city, x, y) => worldClock.showCity(city, x, y));
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
@@ -76,8 +78,10 @@ const renderer = (() => {
 
 function updateTime() {
   displayed = new Date();
-  updateWorldClock(displayed);
-  storms.updateCenterLongitude(solarPosition(displayed).longitude);
+  const centerLongitude = solarPosition(displayed).longitude;
+  worldClock.update(displayed);
+  cities.updateCenterLongitude(centerLongitude);
+  storms.updateCenterLongitude(centerLongitude);
 }
 
 async function draw() {
@@ -160,6 +164,12 @@ element('lights-toggle').onclick = () => {
   saveSettings();
   void draw();
 };
+element<HTMLButtonElement>('cities-toggle').onclick = () => {
+  const toggle = element<HTMLButtonElement>('cities-toggle');
+  const enabled = toggle.getAttribute('aria-pressed') !== 'true';
+  toggle.setAttribute('aria-pressed', String(enabled));
+  cities.setEnabled(enabled);
+};
 brightness.oninput = () => {
   settings.brightness = Number(brightness.value);
   updateSettingsUI();
@@ -189,10 +199,14 @@ element('screenshot').onclick = () => {
   const scale = canvas.width / mapBounds.width;
   const stripHeight = Math.round(stripBounds.height * scale);
   const markers = element('storm-markers').querySelectorAll<HTMLButtonElement>('.storm-marker');
+  const cityOverlay = element('city-markers');
+  const cityMarkers = cityOverlay.hidden ? [] : Array.from(cityOverlay.querySelectorAll<HTMLButtonElement>('.city-marker'))
+    .filter((marker) => getComputedStyle(marker).display !== 'none');
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
     ...(markers.length ? ['Storm markers: NASA EONET reported positions, not storm footprints or forecasts.'] : []),
+    ...(cityMarkers.length ? ["City clocks use each city's IANA time zone."] : []),
   ];
   const captionLineHeight = 18;
   const captionHeight = 24 + captionLines.length * captionLineHeight;
@@ -260,6 +274,31 @@ element('screenshot').onclick = () => {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#080e18';
+  }
+  for (const marker of cityMarkers) {
+    const bounds = marker.getBoundingClientRect();
+    const style = getComputedStyle(marker);
+    const x = (bounds.left - mapBounds.left) * scale;
+    const y = stripHeight + (bounds.top - mapBounds.top) * scale;
+    const width = bounds.width * scale;
+    const height = bounds.height * scale;
+    ctx.fillStyle = style.backgroundColor;
+    ctx.strokeStyle = style.borderTopColor;
+    ctx.lineWidth = Number.parseFloat(style.borderTopWidth) * scale;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, Number.parseFloat(style.borderTopLeftRadius) * scale);
+    ctx.fill();
+    ctx.stroke();
+    const paddingLeft = Number.parseFloat(style.paddingLeft) * scale;
+    ctx.fillStyle = '#e5ce96';
+    ctx.beginPath();
+    ctx.arc(x + paddingLeft + 2 * scale, y + height / 2, 2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+    ctx.fillStyle = style.color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(marker.textContent ?? '', x + paddingLeft + 8 * scale, y + height / 2);
   }
 
   const clockOverlay = element('map-clock-overlay');

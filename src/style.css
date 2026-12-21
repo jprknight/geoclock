@@ -38,6 +38,10 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .storm-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; }
 .storm-marker::before { content: ""; width: 10px; height: 10px; border: 1px solid #fff1cc; border-radius: 50%; background: #e8a657; box-shadow: 0 0 0 2px #080e18; }
 .storm-marker:hover, .storm-marker:focus-visible { background: #080e18a8; }
+#city-markers { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.city-marker { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 100px; padding: 2px 4px; border: 1px solid #ffffff50; border-radius: 4px; background: #080e18c9; color: #f0eee8; font-size: clamp(8px, .72vw, 10px); line-height: 1.2; text-shadow: 0 1px 3px #000; white-space: nowrap; pointer-events: auto; }
+.city-marker::before { content: ""; display: inline-block; width: 4px; height: 4px; margin-right: 4px; border-radius: 50%; background: #e5ce96; vertical-align: 1px; }
+.city-marker:hover { background: #162d3cf2; }
 #city-tooltip { position: absolute; z-index: 4; width: min(240px, calc(100% - 16px)); padding: 12px; border: 1px solid #555a63; border-radius: 6px; color: #e9ebed; background: #090c12ed; box-shadow: 0 8px 24px #0009; pointer-events: none; }
 #city-tooltip time, #city-tooltip strong, #city-tooltip span { display: block; }
 #city-time { font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -95,6 +99,7 @@ body.idle .chrome { display: none; }
 @media (max-width: 760px) {
   nav { justify-content: flex-start; } nav button { padding: 9px; } nav kbd { display: none; }
   .caption { font-size: 8px; } .panel { --panel-bottom: 18px; right: 16px; }
+  .city-marker[data-compact="true"] { display: none; }
   .map-clock-overlay { padding: 15px 7px 5px; }
   #utc-time { font-size: 9px; }
   #local-date { font-size: 10px; }

@@ -2,7 +2,7 @@ import { element } from './dom';
 import timezoneCities from './timezone-cities.json';
 import { longitudeAtMapFraction, solarElevation, solarPosition } from './solar';
 
-interface TimezoneCity {
+export interface TimezoneCity {
   latitude: number;
   longitude: number;
   timeZone: string;
@@ -56,13 +56,8 @@ export function initWorldClock(map: HTMLElement) {
 
   let date = new Date();
   let sun = solarPosition(date);
-  const showTooltip = (event: PointerEvent) => {
+  const displayCity = (city: TimezoneCity, x: number, y: number) => {
     const bounds = map.getBoundingClientRect();
-    const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
-    const latitude = 90 - y / bounds.height * 180;
-    const longitude = longitudeAtMapFraction(x / bounds.width, sun.longitude);
-    const city = nearestCity(latitude, longitude);
     const timezone = city.timeZone;
     const cityClock = new Intl.DateTimeFormat(undefined, {
       timeZone: timezone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true,
@@ -84,11 +79,21 @@ export function initWorldClock(map: HTMLElement) {
     tooltip.style.left = `${Math.max(8, Math.min(bounds.width - tooltip.offsetWidth - 8, x + 12))}px`;
     tooltip.style.top = `${Math.max(8, Math.min(bounds.height - tooltip.offsetHeight - 8, y + 12))}px`;
   };
+  const showTooltip = (event: PointerEvent) => {
+    const bounds = map.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const latitude = 90 - y / bounds.height * 180;
+    const longitude = longitudeAtMapFraction(x / bounds.width, sun.longitude);
+    displayCity(nearestCity(latitude, longitude), x, y);
+  };
   map.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'touch') showTooltip(event);
+    if (event.pointerType !== 'touch'
+      && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });
   map.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch') showTooltip(event);
+    if (event.pointerType === 'touch'
+      && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });
   map.addEventListener('pointerleave', (event) => {
     if (event.pointerType !== 'touch') tooltip.hidden = true;
@@ -97,23 +102,28 @@ export function initWorldClock(map: HTMLElement) {
     if (event.pointerType === 'touch' && !map.contains(event.target as Node)) tooltip.hidden = true;
   });
 
-  return (date: Date) => {
-    const second = Math.floor(date.getTime() / 1000);
-    if (second === lastSecond) return;
-    lastSecond = second;
-    date = new Date(date);
-    sun = solarPosition(date);
-    localTime.textContent = localFormat.format(date);
-    utcTime.textContent = `${date.toISOString().slice(11, 19)} UTC`;
-    localDate.dateTime = date.toISOString();
-    localDate.textContent = localDateFormat.format(date);
-    ticks.forEach((tick, index) => {
-      const fraction = (index + 0.5) / ticks.length;
-      const longitude = longitudeAtMapFraction(fraction, 0);
-      const hour = Math.floor((index + 0.5) % 12) || 12;
-      tick.textContent = String(hour);
-      tick.classList.toggle('day', solarElevation(0, longitude, sun) >= 0);
-      tick.classList.toggle('night', solarElevation(0, longitude, sun) < 0);
-    });
+  return {
+    showCity(city: TimezoneCity, x: number, y: number) {
+      displayCity(city, x, y);
+    },
+    update(date: Date) {
+      const second = Math.floor(date.getTime() / 1000);
+      if (second === lastSecond) return;
+      lastSecond = second;
+      date = new Date(date);
+      sun = solarPosition(date);
+      localTime.textContent = localFormat.format(date);
+      utcTime.textContent = `${date.toISOString().slice(11, 19)} UTC`;
+      localDate.dateTime = date.toISOString();
+      localDate.textContent = localDateFormat.format(date);
+      ticks.forEach((tick, index) => {
+        const fraction = (index + 0.5) / ticks.length;
+        const longitude = longitudeAtMapFraction(fraction, 0);
+        const hour = Math.floor((index + 0.5) % 12) || 12;
+        tick.textContent = String(hour);
+        tick.classList.toggle('day', solarElevation(0, longitude, sun) >= 0);
+        tick.classList.toggle('night', solarElevation(0, longitude, sun) < 0);
+      });
+    },
   };
 }
