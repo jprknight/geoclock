@@ -1,0 +1,177 @@
+import { element } from './dom';
+import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
+
+const REFRESH_MS = 15 * 60_000;
+const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
+
+function reportStatus({ storms, older, unplottable }: StormReports): string {
+  if (storms.length === 0) {
+    if (older) return 'No recent storm positions in NASA EONET; older reports are hidden.';
+    if (unplottable) return 'NASA EONET has named storm reports but no usable recent positions.';
+    return 'No open named tropical cyclones listed by NASA EONET.';
+  }
+  const count = `${storms.length} named tropical cyclone${storms.length === 1 ? '' : 's'} listed by NASA EONET.`;
+  return older || unplottable ? `${count} Older or unusable positions are hidden.` : count;
+}
+
+function sourceLink(label: string, url: string): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.textContent = label;
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void) {
+  const toggle = element<HTMLButtonElement>('storms-toggle');
+  const overlay = element('storm-markers');
+  const footer = element('storm-footer');
+  const status = element('storm-status');
+  const reportsButton = element<HTMLButtonElement>('storm-reports-button');
+  const panel = element('storm-panel');
+  const close = element<HTMLButtonElement>('storm-close');
+  const panelStatus = element('storm-panel-status');
+  const list = element('storm-reports');
+  let enabled = false;
+  let request: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let returnFocus: HTMLButtonElement = reportsButton;
+  let rendered = '';
+
+  function closePanel(restoreFocus = true): boolean {
+    if (panel.hidden) return false;
+    panel.hidden = true;
+    reportsButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) (returnFocus.isConnected && !footer.hidden ? returnFocus : toggle).focus();
+    onPanelChange();
+    return true;
+  }
+
+  function openPanel(trigger: HTMLButtonElement, heading?: HTMLHeadingElement) {
+    beforeOpen();
+    returnFocus = trigger;
+    panel.hidden = false;
+    reportsButton.setAttribute('aria-expanded', 'true');
+    (heading ?? close).focus();
+    onPanelChange();
+  }
+
+  function setStatus(message: string) {
+    if (status.textContent === message) return;
+    status.textContent = message;
+    panelStatus.textContent = message;
+  }
+
+  function render(storms: Storm[]) {
+    const version = JSON.stringify(storms);
+    if (rendered === version) return;
+    rendered = version;
+    overlay.hidden = storms.length === 0;
+    const active = document.activeElement;
+    const markerHadFocus = overlay.contains(active);
+    const reportHadFocus = list.contains(active);
+    overlay.replaceChildren();
+    list.replaceChildren();
+    for (const storm of storms) {
+      const item = document.createElement('li');
+      const heading = document.createElement('h3');
+      heading.textContent = storm.title;
+      heading.tabIndex = -1;
+      const details = document.createElement('p');
+      const time = document.createElement('time');
+      time.dateTime = new Date(storm.reportedAt).toISOString();
+      time.textContent = `${utc.format(storm.reportedAt)} UTC`;
+      details.append('Latest reported position: ', time, document.createElement('br'),
+        `Latitude ${storm.latitude.toFixed(1)}\u00b0, longitude ${storm.longitude.toFixed(1)}\u00b0`);
+      const links = document.createElement('p');
+      links.className = 'storm-sources';
+      links.append(sourceLink('NASA EONET record', `https://eonet.gsfc.nasa.gov/api/v3/events/${storm.id}`));
+      for (const { label, url } of storm.sources) links.append(sourceLink(label, url));
+      item.append(heading, details, links);
+      list.append(item);
+
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.className = 'storm-marker';
+      marker.style.left = `${(storm.longitude + 180) / 360 * 100}%`;
+      marker.style.top = `${(90 - storm.latitude) / 180 * 100}%`;
+      marker.setAttribute('aria-label', storm.title);
+      marker.setAttribute('aria-controls', panel.id);
+      marker.title = storm.title;
+      marker.onclick = () => openPanel(marker, heading);
+      overlay.append(marker);
+    }
+    if (reportHadFocus) close.focus();
+    if (markerHadFocus) reportsButton.focus();
+  }
+
+  function cancelRefresh() {
+    clearTimeout(timer);
+    request?.abort();
+    request = undefined;
+  }
+
+  async function refresh() {
+    if (!enabled || request || document.hidden) return;
+    clearTimeout(timer);
+    if (!navigator.onLine) {
+      setStatus('Storm reports unavailable offline.');
+      render([]);
+      return;
+    }
+    const controller = new AbortController();
+    request = controller;
+    try {
+      const response = await fetch(STORM_FEED, {
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+      });
+      if (!response.ok) throw new Error(`NASA EONET returned HTTP ${response.status}`);
+      const reports = readStormReports(await response.json(), Date.now());
+      if (controller.signal.aborted) return;
+      setStatus(reportStatus(reports));
+      render(reports.storms);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      console.warn('Storm reports could not be loaded.', cause);
+      setStatus('Storm reports unavailable from NASA EONET.');
+      render([]);
+    } finally {
+      if (request === controller) {
+        request = undefined;
+        if (!document.hidden) timer = setTimeout(() => { void refresh(); }, REFRESH_MS);
+      }
+    }
+  }
+
+  toggle.onclick = () => {
+    enabled = !enabled;
+    toggle.setAttribute('aria-pressed', String(enabled));
+    footer.hidden = !enabled;
+    if (enabled) {
+      setStatus('Checking NASA EONET for storm reports...');
+      void refresh();
+    } else {
+      cancelRefresh();
+      closePanel(false);
+      render([]);
+    }
+  };
+  reportsButton.onclick = () => openPanel(reportsButton);
+  close.onclick = () => closePanel();
+  window.addEventListener('online', () => { void refresh(); });
+  window.addEventListener('offline', () => {
+    if (!enabled) return;
+    cancelRefresh();
+    setStatus('Storm reports unavailable offline.');
+    render([]);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(timer);
+    else void refresh();
+  });
+  return { closePanel };
+}

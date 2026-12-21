@@ -2,13 +2,14 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA seasonal imagery, and night lights. A static application for GitHub Pages: no application server, accounts, API keys, analytics, or runtime third-party requests.
+A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA seasonal imagery, and night lights. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. It contacts NASA EONET only when the optional Storms layer is enabled.
 
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
+- Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with time and imagery attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
@@ -24,35 +25,21 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It fills the larg
 | Sunlight and day/night boundary | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
-| Weather, clouds, and natural events | Not included in this release | No weather freshness or severity claims |
+| Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
 
 Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
 
 The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/grad/solcalc/calcdetails.html), with UTC approximating UT1 and without a full high-precision ephemeris. Solar positions are approximate.
 
-## Refined feature proposal and release roadmap
+## Storms
 
-The original proposal's strongest direction is **time, understanding, and discovery without clutter**. Treat freshness and provenance as prerequisites, not finishing touches. Ship offline continuity before adding network-heavy animation.
+Select **Storms** to show named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Open a marker or **Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
-| Release | Scope | Acceptance gate |
-| --- | --- | --- |
-| 1: A useful ambient Earth (implemented here) | Live sunlight, current-date seasonal imagery, explicit data provenance, night lights, offline atlas, accessible controls, export, settings | Seasonal/polar behavior, production build, browser interaction and offline reload checks |
-| 2: Trustworthy weather (planned) | Optional observed cloud layer, observation timestamps, stale/unavailable states, bounded recent animation, automatic return to latest frame | Complete NASA/NOAA provider integration tests for CORS, projection, coverage, cadence, timestamp meaning, attribution, missing frames, and request limits before enabling |
-| 3: Quiet discovery (planned) | Opt-in NASA EONET event markers and click-to-inspect details | Source-specific categories and timestamps, no inference of severity from cloud appearance, keyboard-accessible event list, offline/stale disclosure |
+Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm markers aren't cached for offline use or included in PNG exports. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
-### Weather design decisions
+## Scope and roadmap
 
-An image's capture time is not its download time. A daily composite may span an interval and must be labeled as a composite rather than assigned a fictional instantaneous observation time. Staleness thresholds must follow the selected product's documented cadence; a single universal threshold is misleading.
-
-Any future weather layer should match the displayed current moment to an appropriately timestamped observation. Animation should show its observation range, skip missing observations explicitly, use a small bounded frame buffer, pause when the tab is hidden, and remain off by default.
-
-The global extent, resolution, access method, and actual temporal frequency of a NOAA product must be verified: regional geostationary imagery is not automatically a seamless global cloud layer. NASA Worldview is a useful interaction precedent, not itself a guarantee that every underlying product is real-time, browser-accessible, or suitable for this application.
-
-References: [NASA Worldview](https://worldview.earthdata.nasa.gov/), [NASA GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-and-software/earthdata-developer-portal/gibs), [NOAA satellite imagery](https://www.star.nesdis.noaa.gov/GOES/), [NASA EONET](https://eonet.gsfc.nasa.gov/), [MDN service workers](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers).
-
-### Deliberately outside the initial experience
-
-No dense weather dashboard, automatic severe-storm classifications, alerts presented as safety guidance, social features, accounts, compulsory animation, or automatic location tracking. Event coverage and reporting are incomplete; no event layer should imply a comprehensive warning system.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems; cloud imagery, weather animation, severe-weather alerts, and non-tropical storms are outside the current scope. Any future event categories would need clear source-specific timestamps and coverage limits.
 
 ## Develop
 

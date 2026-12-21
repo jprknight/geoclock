@@ -16,23 +16,35 @@
       </header>
       <div id="map-stage">
         <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, and night lights"></canvas>
+        <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
         <p id="loading" role="status">Bringing Earth into view...</p>
         <output id="location" aria-live="polite"></output>
       </div>
       <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>
       <footer class="chrome">
-        <p class="caption"><span class="dot"></span> A MOMENT ON OUR PLANET<span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)<br>No live weather imagery</span></p>
+        <div>
+          <p class="caption"><span class="dot"></span> A MOMENT ON OUR PLANET<span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
+          <div id="storm-footer" hidden><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
+        </div>
         <nav aria-label="Map controls">
           <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights <kbd>L</kbd></button>
+          <button id="storms-toggle" aria-pressed="false" aria-controls="storm-markers storm-footer">Storms</button>
           <button id="screenshot" title="Save map image (S)">Save image</button>
           <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
           <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
         </nav>
       </footer>
+      <section id="storm-panel" class="panel" aria-labelledby="storm-heading" hidden>
+        <div class="panel-heading"><h2 id="storm-heading">Tropical cyclone reports</h2><button id="storm-close" aria-label="Close storm reports">Close</button></div>
+        <p id="storm-panel-status"></p>
+        <ul id="storm-reports"></ul>
+        <p>NASA EONET is a curated feed and may be delayed or incomplete. These are reported positions, not storm footprints or forecasts. For official advisories, see the <a href="https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs" target="_blank" rel="noopener noreferrer">WMO's regional centers</a>.</p>
+      </section>
       <section id="about" class="panel" aria-labelledby="about-heading" hidden>
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
         <p>Sunlight is calculated for the current UTC instant. The soft boundary illustrates twilight; this is not a navigation or sunrise prediction tool.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
+        <p>Enable Storms for named tropical cyclone reports from NASA EONET. No cloud or live weather imagery is shown. Storm reports require a connection and aren't included in saved images.</p>
         <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
         <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
         <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>

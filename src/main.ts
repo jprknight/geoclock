@@ -1,12 +1,8 @@
 import './style.css';
+import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
 import { EarthRenderer } from './renderer';
-
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (!found) throw new Error(`Missing interface element: ${id}`);
-  return found as T;
-}
+import { initStormLayer } from './storms';
 
 interface Settings { lights: boolean; brightness: number; autoHide: boolean }
 const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true };
@@ -16,6 +12,7 @@ const canvas = element<HTMLCanvasElement>('earth');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const about = element('about');
+const stormPanel = element('storm-panel');
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
@@ -99,9 +96,9 @@ async function draw() {
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
-  if (settings.autoHide && about.hidden) {
+  if (settings.autoHide && about.hidden && stormPanel.hidden) {
     idleTimer = setTimeout(() => {
-      if (!document.querySelector(':focus-visible') && about.hidden) document.body.classList.add('idle');
+      if (!document.querySelector(':focus-visible') && about.hidden && stormPanel.hidden) document.body.classList.add('idle');
     }, 6500);
   }
 }
@@ -113,7 +110,12 @@ function panel(open: boolean) {
   if (open) about.querySelector<HTMLButtonElement>('button')?.focus();
 }
 
-element('about-toggle').onclick = () => panel(about.hidden);
+const storms = initStormLayer(() => panel(false), wake);
+element('about-toggle').onclick = () => {
+  const opening = about.hidden;
+  if (opening) storms.closePanel(false);
+  panel(opening);
+};
 element('about-close').onclick = () => { panel(false); element('about-toggle').focus(); };
 function updateSettingsUI() {
   element('lights-toggle').setAttribute('aria-pressed', String(settings.lights));
@@ -192,6 +194,7 @@ canvas.addEventListener('contextrestored', () => { void draw(); });
 document.addEventListener('keydown', (event) => {
   wake();
   if (event.key === 'Escape') {
+    if (storms.closePanel()) return;
     const wasOpen = !about.hidden;
     panel(false);
     if (wasOpen) element('about-toggle').focus();
