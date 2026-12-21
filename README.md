@@ -12,7 +12,7 @@ A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere cen
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
-- Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with time and imagery attribution.
+- Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, time scale, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures and night lights.
@@ -37,7 +37,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 Select **Storms** to show named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Open a marker or **Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
-Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm markers aren't cached for offline use or included in PNG exports. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
+Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. PNG exports include visible storm markers with NASA EONET attribution, but not the report panel. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
 ## Scope and roadmap
 

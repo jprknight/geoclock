@@ -13,7 +13,7 @@
       <h1 class="visually-hidden">GeoClock</h1>
       <div class="clock-view">
         <div class="clock-case">
-          <div class="hour-strip" role="img" aria-label="Approximate local solar time along longitude, not civil time zones">
+          <div id="hour-strip" class="hour-strip" role="img" aria-label="Approximate local solar time along longitude, not civil time zones">
             <div id="hour-ticks" aria-hidden="true"></div>
           </div>
           <div id="map-stage">
@@ -26,7 +26,7 @@
               <span id="city-name"></span>
               <span id="city-offset"></span>
             </div>
-            <div class="map-clock-overlay" aria-label="Current time">
+            <div id="map-clock-overlay" class="map-clock-overlay" aria-label="Current time">
               <div class="local-clock"><time id="local-time"></time><time id="utc-time"></time></div>
               <time id="local-date"></time>
             </div>
@@ -59,7 +59,7 @@
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
         <p>Sunlight follows the current UTC instant. The numbered meridians show mean solar time at 24 equal longitude intervals, not legal time-zone boundaries. Hover for the nearest IANA time-zone reference city and its current civil time.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
-        <p>Enable Storms for named tropical cyclone reports from NASA EONET. No cloud or live weather imagery is shown. Storm reports require a connection and aren't included in saved images.</p>
+        <p>Enable Storms for named tropical cyclone reports from NASA EONET. No cloud or live weather imagery is shown. Storm reports require a connection and aren't cached offline. Visible storm markers are included in saved images with source attribution; report details are not.</p>
         <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
         <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
         <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>

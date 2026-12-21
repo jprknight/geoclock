@@ -1,6 +1,6 @@
 import './style.css';
 import { element } from './dom';
-import { solarElevation, solarPosition } from './solar';
+import { longitudeAtMapFraction, solarElevation, solarPosition } from './solar';
 import { EarthRenderer } from './renderer';
 import { initStormLayer } from './storms';
 import { initWorldClock } from './world-clock';
@@ -126,6 +126,34 @@ function updateSettingsUI() {
   element('brightness-value').textContent = `${Math.round(settings.brightness * 100)}%`;
   autoHide.checked = settings.autoHide;
 }
+
+function drawTextElement(
+  context: CanvasRenderingContext2D,
+  textElement: HTMLElement,
+  reference: DOMRect,
+  scale: number,
+  top: number,
+  shadow: boolean,
+) {
+  const bounds = textElement.getBoundingClientRect();
+  const style = getComputedStyle(textElement);
+  context.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+  context.fillStyle = style.color;
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  context.shadowColor = shadow ? '#000' : 'transparent';
+  context.shadowBlur = shadow ? 5 * scale : 0;
+  context.shadowOffsetY = shadow ? scale : 0;
+  context.fillText(
+    textElement.textContent ?? '',
+    (bounds.left - reference.left) * scale,
+    top + (bounds.top - reference.top + bounds.height / 2) * scale,
+  );
+  context.shadowColor = 'transparent';
+  context.shadowBlur = 0;
+  context.shadowOffsetY = 0;
+}
+
 element('lights-toggle').onclick = () => {
   settings.lights = !settings.lights;
   updateSettingsUI();
@@ -153,21 +181,127 @@ document.addEventListener('fullscreenchange', () => {
   element('fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
 element('screenshot').onclick = () => {
-  if (!renderer.ready || pendingDraws > 0 || !renderedDate) { notify('Wait for the map to finish rendering before saving.'); return; }
+  if (!renderer.ready || !renderedDate) { notify('Wait for the map to finish rendering before saving.'); return; }
   const imageDate = new Date(renderedDate);
+  const mapBounds = canvas.getBoundingClientRect();
+  const hourStrip = element('hour-strip');
+  const stripBounds = hourStrip.getBoundingClientRect();
+  const scale = canvas.width / mapBounds.width;
+  const stripHeight = Math.round(stripBounds.height * scale);
+  const markers = element('storm-markers').querySelectorAll<HTMLButtonElement>('.storm-marker');
+  const captionLines = [
+    `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
+    'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
+    ...(markers.length ? ['Storm markers: NASA EONET reported positions, not storm footprints or forecasts.'] : []),
+  ];
+  const captionLineHeight = 18;
+  const captionHeight = 24 + captionLines.length * captionLineHeight;
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = canvas.width;
-  exportCanvas.height = canvas.height + 52;
+  exportCanvas.height = canvas.height + stripHeight + captionHeight;
   const ctx = exportCanvas.getContext('2d');
   if (!ctx) { report('A canvas is unavailable for exporting the image.'); return; }
   ctx.fillStyle = '#080e18';
   ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-  ctx.drawImage(canvas, 0, 0);
+  ctx.fillStyle = '#101113';
+  ctx.fillRect(0, 0, exportCanvas.width, stripHeight);
+  for (const tick of element('hour-ticks').children) {
+    if (!(tick instanceof HTMLElement)) continue;
+    const bounds = tick.getBoundingClientRect();
+    const style = getComputedStyle(tick);
+    ctx.fillStyle = style.color;
+    ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      tick.textContent ?? '',
+      (bounds.left - mapBounds.left + bounds.width / 2) * scale,
+      (bounds.top - stripBounds.top + Number.parseFloat(style.paddingTop)) * scale,
+    );
+    const mark = getComputedStyle(tick, '::after');
+    const markHeight = Number.parseFloat(mark.height) * scale;
+    ctx.strokeStyle = mark.borderLeftColor;
+    ctx.lineWidth = Number.parseFloat(mark.borderLeftWidth) * scale;
+    ctx.beginPath();
+    ctx.moveTo((bounds.left - mapBounds.left) * scale, stripHeight - markHeight);
+    ctx.lineTo((bounds.left - mapBounds.left) * scale, stripHeight);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#777a7b';
+  ctx.lineWidth = scale;
+  ctx.beginPath();
+  ctx.moveTo(0, stripHeight - scale / 2);
+  ctx.lineTo(exportCanvas.width, stripHeight - scale / 2);
+  ctx.stroke();
+
+  ctx.drawImage(canvas, 0, stripHeight);
+  ctx.strokeStyle = 'rgba(213, 217, 222, 0.33)';
+  ctx.lineWidth = scale;
+  for (let index = 0; index < 24; index++) {
+    const x = index * exportCanvas.width / 24;
+    ctx.beginPath();
+    ctx.moveTo(x, stripHeight);
+    ctx.lineTo(x, stripHeight + canvas.height);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#080e18';
+  ctx.strokeStyle = '#fff1cc';
+  ctx.lineWidth = scale;
+  for (const marker of markers) {
+    const bounds = marker.getBoundingClientRect();
+    const x = (bounds.left + bounds.width / 2 - mapBounds.left) * scale;
+    const y = stripHeight + (bounds.top + bounds.height / 2 - mapBounds.top) * scale;
+    ctx.beginPath();
+    ctx.arc(x, y, 7 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8a657';
+    ctx.beginPath();
+    ctx.arc(x, y, 5 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#080e18';
+  }
+
+  const clockOverlay = element('map-clock-overlay');
+  const clockBounds = clockOverlay.getBoundingClientRect();
+  const clockTop = stripHeight + (clockBounds.top - mapBounds.top) * scale;
+  const gradient = ctx.createLinearGradient(0, clockTop, 0, stripHeight + canvas.height);
+  gradient.addColorStop(0, 'rgba(5, 8, 11, 0)');
+  gradient.addColorStop(1, 'rgba(5, 8, 11, 0.79)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, clockTop, exportCanvas.width, stripHeight + canvas.height - clockTop);
+  for (const id of ['local-time', 'utc-time', 'local-date']) {
+    drawTextElement(ctx, element(id), mapBounds, scale, stripHeight, true);
+  }
+
+  const location = element('location');
+  if (location.textContent) {
+    const bounds = location.getBoundingClientRect();
+    const x = (bounds.left - mapBounds.left) * scale;
+    const y = stripHeight + (bounds.top - mapBounds.top) * scale;
+    const width = bounds.width * scale;
+    const height = bounds.height * scale;
+    ctx.fillStyle = '#080e18df';
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 5 * scale);
+    ctx.fill();
+    const style = getComputedStyle(location);
+    ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+    ctx.fillStyle = style.color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(location.textContent, x + Number.parseFloat(style.paddingLeft) * scale, y + height / 2);
+  }
+
   ctx.fillStyle = '#d7e4ea';
   ctx.font = '12px sans-serif';
-  ctx.fillText(`GeoClock | ${dateFormat.format(imageDate)} UTC | Calculated sunlight`, 15, canvas.height + 20);
-  ctx.fillStyle = '#8b9fac';
-  ctx.fillText('NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.', 15, canvas.height + 39);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const captionTop = stripHeight + canvas.height;
+  captionLines.forEach((line, index) => {
+    ctx.fillStyle = index === 0 ? '#d7e4ea' : '#8b9fac';
+    ctx.fillText(line, 15, captionTop + 12 + index * captionLineHeight);
+  });
   exportCanvas.toBlob((blob) => {
     if (!blob) { report('The image could not be exported.'); return; }
     const url = URL.createObjectURL(blob);
@@ -182,8 +316,9 @@ canvas.onclick = (event) => {
   if (!renderedDate) return;
   const rect = canvas.getBoundingClientRect();
   const latitude = 90 - (event.clientY - rect.top) / rect.height * 180;
-  const longitude = (event.clientX - rect.left) / rect.width * 360 - 180;
-  const elevation = solarElevation(latitude, longitude, solarPosition(renderedDate));
+  const sun = solarPosition(renderedDate);
+  const longitude = longitudeAtMapFraction((event.clientX - rect.left) / rect.width, sun.longitude);
+  const elevation = solarElevation(latitude, longitude, sun);
   const condition = elevation >= 0 ? 'Daylight' : elevation >= -6 ? 'Civil twilight' : elevation >= -18 ? 'Twilight' : 'Night';
   element('location').textContent = `${Math.abs(latitude).toFixed(1)}°${latitude >= 0 ? 'N' : 'S'}, ${Math.abs(longitude).toFixed(1)}°${longitude >= 0 ? 'E' : 'W'} · ${condition} · Sun altitude ${elevation.toFixed(1)}°`;
 };

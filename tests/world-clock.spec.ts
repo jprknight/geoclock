@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { solarPosition } from '../src/solar';
+import { solarElevation, solarPosition } from '../src/solar';
 
 test('centers the moving map on the Sun and resolves hovered civil time', async ({ page }) => {
   const instant = new Date('2026-01-02T15:00:00Z');
@@ -28,4 +28,22 @@ test('centers the moving map on the Sun and resolves hovered civil time', async 
   await expect(tooltip).toContainText('Darwin');
   await expect(tooltip).toContainText('UTC+09:30');
   await expect(tooltip).toContainText('Australia/Darwin');
+});
+
+test('map clicks report the geographic longitude beneath the rolled map', async ({ page }) => {
+  const instant = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+
+  const map = await page.locator('#earth').boundingBox();
+  if (!map) throw new Error('Expected the world clock map to be visible');
+  await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
+
+  const sun = solarPosition(instant);
+  const longitude = sun.longitude;
+  const expectedLongitude = `${Math.abs(longitude).toFixed(1)}°${longitude >= 0 ? 'E' : 'W'}`;
+  await expect(page.locator('#location')).toContainText(`0.0°N, ${expectedLongitude}`);
+  await expect(page.locator('#location')).toContainText('Daylight');
+  await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
 });
