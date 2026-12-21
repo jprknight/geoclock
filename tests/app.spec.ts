@@ -8,7 +8,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
-  await expect(page.locator('#clock')).toContainText('UTC');
+  await expect(page.locator('#utc-time')).toContainText('UTC');
   await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
   await page.keyboard.press('t');
   await expect(page.locator('#about')).toBeHidden();
@@ -62,7 +62,7 @@ test('a complete seasonal atlas survives an offline reload on a project subpath'
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#clock')).toContainText('UTC');
+  await expect(page.locator('#utc-time')).toContainText('UTC');
   await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#error')).toBeHidden();
@@ -91,10 +91,17 @@ test('the map fills the viewport without changing its 2:1 proportions', async ({
   ]) {
     await page.setViewportSize(viewport);
     const map = await page.locator('#map-stage').boundingBox();
+    const frame = await page.locator('.clock-case').boundingBox();
     expect(map).not.toBeNull();
-    expect(map!.width).toBeCloseTo(Math.min(viewport.width, viewport.height * 2), 0);
+    expect(frame).not.toBeNull();
+    const mobile = viewport.width <= 760;
+    const frameWidth = Math.min(viewport.width - 32, viewport.height * 2 - (mobile ? 214 : 256));
+    const frameInset = mobile ? 14 : 20;
+    expect(frame!.width).toBeCloseTo(frameWidth, 0);
+    expect(map!.width).toBeCloseTo(frameWidth - frameInset, 0);
     expect(map!.height).toBeCloseTo(map!.width / 2, 0);
-    expect(map!.x).toBeCloseTo((viewport.width - map!.width) / 2, 0);
-    expect(map!.y).toBeCloseTo((viewport.height - map!.height) / 2, 0);
+    expect(map!.x).toBeCloseTo(frame!.x + (frame!.width - map!.width) / 2, 0);
+    expect(map!.y).toBeGreaterThan(frame!.y);
+    expect(map!.y + map!.height).toBeLessThan(frame!.y + frame!.height);
   }
 });

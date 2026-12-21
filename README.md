@@ -2,11 +2,13 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA seasonal imagery, and night lights. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. It contacts NASA EONET only when the optional Storms layer is enabled.
+A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere centered as the map rolls beneath a 24-hour meridian scale. This independent project is not affiliated with Geochron. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. It contacts NASA EONET only when the optional Storms layer is enabled.
 
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
+- A moving, sun-centered map, 24-hour solar-time scale, local and UTC clocks, and an analog minute dial.
+- Hover or tap the map for local civil time, DST, and date at the nearest IANA reference location.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
@@ -16,7 +18,7 @@ A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA se
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures and night lights.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
 
-The map uses a 2:1 equirectangular projection, not a 3D globe. It fills the largest 2:1 rectangle that fits the viewport, with header and controls overlaid; narrower or taller displays retain proportional empty space rather than stretching or cropping the map. Polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
+The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward under fixed 15-degree meridians to keep the subsolar longitude centered. The 24-hour scale is approximate local solar time, not an official time-zone map. City hover uses the closest principal IANA time-zone reference location, which can differ from the actual civil-time boundary at the pointer; its displayed city and zone are reference estimates. The framed display fills the largest 2:1 rectangle that fits without cropping or stretching, and polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
 
 ## What you are actually seeing
 
@@ -60,9 +62,15 @@ npm run preview
 
 The build includes TypeScript checking and generates a versioned offline cache. Offline operation is tested against the production preview, not the development server. To reproduce the bundled NASA texture downloads, run `node scripts/download-textures.mjs`; normal builds use the committed images and do not contact NASA.
 
+## World-clock references
+
+The reference city coordinates and IANA zone names are generated from [`zone1970.tab`](https://data.iana.org/time-zones/tzdb/zone1970.tab), which is in the public domain. Refresh the bundled list with `node scripts/update-timezone-cities.mjs`; ordinary builds use the checked-in JSON and work offline. The time display applies the browser's IANA time-zone database for current daylight-saving rules.
+
+The visual treatment is inspired by the mechanical Geochron world-clock concept, with independent layout and implementation. There is no Geochron affiliation or endorsement.
+
 ## Publish
 
-In the repository's **Settings > Pages**, choose **GitHub Actions** as the source. Pushing `main` runs the checks and deploys the static `dist` artifact. Relative asset URLs and a scope-relative service worker support the `/earth-sunlight-map/` project path. Expected site: <https://jprknight.github.io/earth-sunlight-map/>.
+In the repository's **Settings > Pages**, choose **GitHub Actions** as the source. Pushing `main` runs the checks and deploys the static `dist` artifact. Relative asset URLs and a scope-relative service worker support the `/geoclock/` project path. Expected site: <https://jprknight.github.io/geoclock/>.
 
 HTTPS (or localhost) is required for offline support. The first successful production visit downloads the application and all thirteen textures. The indicator changes to **Offline ready** only after service worker installation completes. Browser storage eviction or private browsing restrictions can remove cached content. Updates wait until existing app tabs are closed; reopen online to install a new version. Preferences are stored locally, not synchronized.
 
@@ -72,4 +80,5 @@ Bundled imagery is resized NASA material, separate from the application source. 
 
 - **Blue Marble Next Generation, with topography:** NASA Earth Observatory, monthly 2004 composites. [Source and full-resolution downloads](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/). Bundled filenames `public/textures/01.jpg` through `12.jpg`.
 - **Black Marble 2016:** NASA Earth Observatory, Suomi NPP VIIRS imagery. [Source and downloads](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Bundled filename `public/textures/night.jpg`.
+- **IANA time-zone reference locations:** public-domain `zone1970.tab`; bundled in `src/timezone-cities.json`.
 - Exact resized download URLs are recorded in `scripts/download-textures.mjs`.

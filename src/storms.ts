@@ -1,4 +1,5 @@
 import { element } from './dom';
+import { mapFractionAtLongitude } from './solar';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
 
 const REFRESH_MS = 15 * 60_000;
@@ -38,6 +39,14 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   let timer: ReturnType<typeof setTimeout> | undefined;
   let returnFocus: HTMLButtonElement = reportsButton;
   let rendered = '';
+  let visibleStorms: Storm[] = [];
+  let centerLongitude = 0;
+
+  function reposition() {
+    overlay.querySelectorAll<HTMLButtonElement>('.storm-marker').forEach((marker, index) => {
+      marker.style.left = `${mapFractionAtLongitude(visibleStorms[index].longitude, centerLongitude) * 100}%`;
+    });
+  }
 
   function closePanel(restoreFocus = true): boolean {
     if (panel.hidden) return false;
@@ -67,6 +76,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     const version = JSON.stringify(storms);
     if (rendered === version) return;
     rendered = version;
+    visibleStorms = storms;
     overlay.hidden = storms.length === 0;
     const active = document.activeElement;
     const markerHadFocus = overlay.contains(active);
@@ -94,7 +104,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       const marker = document.createElement('button');
       marker.type = 'button';
       marker.className = 'storm-marker';
-      marker.style.left = `${(storm.longitude + 180) / 360 * 100}%`;
+      marker.style.left = `${mapFractionAtLongitude(storm.longitude, centerLongitude) * 100}%`;
       marker.style.top = `${(90 - storm.latitude) / 180 * 100}%`;
       marker.setAttribute('aria-label', storm.title);
       marker.setAttribute('aria-controls', panel.id);
@@ -173,5 +183,11 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     if (document.hidden) clearTimeout(timer);
     else void refresh();
   });
-  return { closePanel };
+  return {
+    closePanel,
+    updateCenterLongitude(longitude: number) {
+      centerLongitude = longitude;
+      reposition();
+    },
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seasonalBlend, solarElevation, solarPosition } from './solar';
+import { longitudeAtMapFraction, seasonalBlend, solarElevation, solarPosition } from './solar';
 
 describe('solar illumination', () => {
   it('calculates equinox sunlight near Greenwich at noon', () => {
@@ -24,6 +24,16 @@ describe('solar illumination', () => {
 });
 
 describe('seasonal atlas', () => {
+  it('keeps the subsolar longitude centered while the map rolls beneath it', () => {
+    const morning = solarPosition(new Date('2026-03-20T06:00:00Z'));
+    const evening = solarPosition(new Date('2026-03-20T18:00:00Z'));
+    expect(longitudeAtMapFraction(0.5, morning.longitude)).toBeCloseTo(morning.longitude);
+    expect(longitudeAtMapFraction(0.5, evening.longitude)).toBeCloseTo(evening.longitude);
+    const west = longitudeAtMapFraction(0.25, morning.longitude);
+    const east = longitudeAtMapFraction(0.75, morning.longitude);
+    expect(Math.abs(Math.abs(west - east) - 180)).toBeCloseTo(0);
+  });
+
   it('wraps December to January continuously across New Year', () => {
     const before = seasonalBlend(new Date('2023-12-31T23:59:59Z'));
     const after = seasonalBlend(new Date('2024-01-01T00:00:00Z'));

@@ -65,20 +65,37 @@ export class EarthRenderer {
     const sun = solarPosition(date);
     const sinDec = Math.sin(sun.latitude * RAD);
     const cosDec = Math.cos(sun.latitude * RAD);
-    const lonCos = Float64Array.from(longitudes, (lon) => Math.cos(lon - sun.longitude * RAD));
+    const lonCos = Float64Array.from(longitudes, Math.cos);
+    const textureX0 = new Int32Array(WIDTH);
+    const textureX1 = new Int32Array(WIDTH);
+    const textureMix = new Float32Array(WIDTH);
+    const textureShift = sun.longitude * WIDTH / 360;
+    for (let x = 0; x < WIDTH; x++) {
+      const sourceX = ((x + textureShift) % WIDTH + WIDTH) % WIDTH;
+      textureX0[x] = Math.floor(sourceX);
+      textureX1[x] = (textureX0[x] + 1) % WIDTH;
+      textureMix[x] = sourceX - textureX0[x];
+    }
     const output = this.frame.data;
     for (let y = 0; y < HEIGHT; y++) {
       const a = latSin[y] * sinDec;
       const b = latCos[y] * cosDec;
       for (let x = 0; x < WIDTH; x++) {
         const index = (y * WIDTH + x) * 4;
+        const source = (y * WIDTH + textureX0[x]) * 4;
+        const nextSource = (y * WIDTH + textureX1[x]) * 4;
         const sine = a + b * lonCos[x];
         const t = Math.max(0, Math.min(1, (sine + 0.105) / 0.157));
         const daylight = t * t * (3 - 2 * t);
         const surfaceLight = brightness + (1 - brightness) * daylight;
         for (let channel = 0; channel < 3; channel++) {
-          const color = first[index + channel] * (1 - blend.mix) + second[index + channel] * blend.mix;
-          output[index + channel] = Math.min(255, color * surfaceLight + (night?.[index + channel] ?? 0) * (1 - daylight) * 0.9);
+          const firstColor = first[source + channel] * (1 - textureMix[x]) + first[nextSource + channel] * textureMix[x];
+          const secondColor = second[source + channel] * (1 - textureMix[x]) + second[nextSource + channel] * textureMix[x];
+          const color = firstColor * (1 - blend.mix) + secondColor * blend.mix;
+          const nightColor = night
+            ? night[source + channel] * (1 - textureMix[x]) + night[nextSource + channel] * textureMix[x]
+            : 0;
+          output[index + channel] = Math.min(255, color * surfaceLight + nightColor * (1 - daylight) * 0.9);
         }
         output[index + 3] = 255;
       }

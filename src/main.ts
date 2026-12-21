@@ -3,6 +3,7 @@ import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
 import { EarthRenderer } from './renderer';
 import { initStormLayer } from './storms';
+import { initWorldClock } from './world-clock';
 
 interface Settings { lights: boolean; brightness: number; autoHide: boolean }
 const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true };
@@ -13,6 +14,7 @@ const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const about = element('about');
 const stormPanel = element('storm-panel');
+const updateWorldClock = initWorldClock(element('map-stage'));
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
@@ -74,7 +76,8 @@ const renderer = (() => {
 
 function updateTime() {
   displayed = new Date();
-  element('clock').textContent = `${dateFormat.format(displayed)} UTC`;
+  updateWorldClock(displayed);
+  storms.updateCenterLongitude(solarPosition(displayed).longitude);
 }
 
 async function draw() {

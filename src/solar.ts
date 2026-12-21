@@ -35,6 +35,16 @@ export function solarElevation(latitude: number, longitude: number, sun: SunPosi
   return Math.asin(Math.max(-1, Math.min(1, sine))) / RAD;
 }
 
+export function longitudeAtMapFraction(fraction: number, centerLongitude: number): number {
+  const longitude = centerLongitude + (fraction - 0.5) * 360;
+  return ((longitude + 180) % 360 + 360) % 360 - 180;
+}
+
+export function mapFractionAtLongitude(longitude: number, centerLongitude: number): number {
+  const offset = ((longitude - centerLongitude + 540) % 360 + 360) % 360 - 180;
+  return (offset + 180) / 360;
+}
+
 export function seasonalBlend(date: Date): { first: number; second: number; mix: number } {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();

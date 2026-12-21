@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 
 const feed = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms';
 const report = (date: string) => ({
@@ -31,7 +32,9 @@ test('storms are opt-in and markers open source-attributed details at the report
   const map = await page.locator('#earth').boundingBox();
   const markerBox = await marker.boundingBox();
   if (!map || !markerBox) throw new Error('Expected map and marker to be visible');
-  expect(markerBox.x + markerBox.width / 2).toBeCloseTo(map.x + map.width / 4, 0);
+  const subsolar = solarPosition(new Date(now));
+  const markerX = map.x + mapFractionAtLongitude(-90, subsolar.longitude) * map.width;
+  expect(markerBox.x + markerBox.width / 2).toBeCloseTo(markerX, 0);
   expect(markerBox.y + markerBox.height / 2).toBeCloseTo(map.y + map.height / 3, 0);
   await marker.focus();
   await page.keyboard.press('Enter');

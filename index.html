@@ -3,27 +3,50 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#080e18">
+    <meta name="theme-color" content="#111214">
     <meta name="description" content="A quiet, fullscreen window onto Earth's sunlight, seasonal surface colors, and night lights.">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <title>Earth Sunlight Map</title>
   </head>
   <body>
     <main>
-      <header class="chrome">
-        <div class="wordmark"><span class="orbit" aria-hidden="true"></span><div>EARTH<span class="subtitle">SUNLIGHT MAP</span></div></div>
-        <div class="clock"><time id="clock"></time><span id="connection">Preparing offline cache...</span></div>
-      </header>
-      <div id="map-stage">
-        <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, and night lights"></canvas>
-        <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
-        <p id="loading" role="status">Bringing Earth into view...</p>
-        <output id="location" aria-live="polite"></output>
+      <div class="clock-case">
+        <header class="clock-face">
+          <div class="clock-brand"><h1>Earth Sunlight</h1><span>WORLD CLOCK</span></div>
+          <div class="face-readout">
+            <svg class="minute-dial" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="24" r="23" fill="#1b1d20" stroke="#9ca0a2"/>
+              <path d="M24 4v5m0 30v5M4 24h5m30 0h5M14 7l2 4m16 26 2 4M7 14l4 2m26 16 4 2M34 7l-2 4M16 37l-2 4M41 14l-4 2M11 32l-4 2" fill="none" stroke="#bfc0b8"/>
+              <path id="minute-hand" d="M24 28V11" stroke="#ece7d5" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="24" cy="24" r="2" fill="#ece7d5"/>
+            </svg>
+          </div>
+        </header>
+        <div class="hour-strip" role="img" aria-label="Approximate local solar time along longitude, not civil time zones">
+          <div id="hour-ticks" aria-hidden="true"></div>
+        </div>
+        <div id="map-stage">
+          <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, and night lights"></canvas>
+          <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
+          <div id="city-tooltip" role="tooltip" hidden>
+            <time id="city-time"></time>
+            <time id="city-date"></time>
+            <strong id="city-zone"></strong>
+            <span id="city-name"></span>
+            <span id="city-offset"></span>
+          </div>
+          <div class="map-clock-overlay" aria-label="Current time">
+            <div class="local-clock"><time id="local-time"></time><time id="utc-time"></time></div>
+            <time id="local-date"></time>
+          </div>
+          <p id="loading" role="status">Bringing Earth into view...</p>
+          <output id="location" aria-live="polite"></output>
+        </div>
       </div>
       <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>
       <footer class="chrome">
         <div>
-          <p class="caption"><span class="dot"></span> A MOMENT ON OUR PLANET<span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
+          <p class="caption"><span id="connection">Preparing offline cache...</span><span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
           <div id="storm-footer" hidden><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
         </div>
         <nav aria-label="Map controls">
@@ -42,7 +65,7 @@
       </section>
       <section id="about" class="panel" aria-labelledby="about-heading" hidden>
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
-        <p>Sunlight is calculated for the current UTC instant. The soft boundary illustrates twilight; this is not a navigation or sunrise prediction tool.</p>
+        <p>Sunlight follows the current UTC instant. The numbered meridians show mean solar time at 24 equal longitude intervals, not legal time-zone boundaries. Hover for the nearest IANA time-zone reference city and its current civil time.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Enable Storms for named tropical cyclone reports from NASA EONET. No cloud or live weather imagery is shown. Storm reports require a connection and aren't included in saved images.</p>
         <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
@@ -51,7 +74,7 @@
         <p>Move the pointer, tap, or focus a control to reveal the interface. Select the map to inspect sunlight at a location.</p>
         <p class="shortcuts"><kbd>L</kbd> lights <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
         <p>Offline operation is available after the offline-ready indicator appears. All twelve seasonal textures and night lights are cached on this device. Your preferences stay in your browser.</p>
-        <a href="https://github.com/jprknight/earth-sunlight-map" target="_blank" rel="noopener noreferrer">Source, limitations, and roadmap</a>
+        <a href="https://github.com/jprknight/geoclock" target="_blank" rel="noopener noreferrer">Source, limitations, and data credits</a>
       </section>
     </main>
     <script type="module" src="./src/main.ts"></script>
