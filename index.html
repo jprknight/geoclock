@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080e18">
+    <meta name="description" content="A quiet window onto Earth's sunlight, seasons, and night lights. Explore time, then leave the world running.">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <title>Earth Sunlight Map</title>
+  </head>
+  <body>
+    <main>
+      <header class="chrome">
+        <div class="wordmark"><span class="orbit" aria-hidden="true"></span><div>EARTH<span class="subtitle">SUNLIGHT MAP</span></div></div>
+        <div class="clock"><span id="mode">LIVE</span><time id="clock"></time><span id="connection">Preparing offline cache...</span></div>
+      </header>
+      <div id="map-stage">
+        <canvas id="earth" role="img" aria-label="World map showing calculated sunlight and historical seasonal imagery"></canvas>
+        <p id="loading" role="status">Bringing Earth into view...</p>
+        <output id="location" aria-live="polite"></output>
+      </div>
+      <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>
+      <footer class="chrome">
+        <p class="caption"><span class="dot"></span> A MOMENT ON OUR PLANET<span id="solar-summary"></span><span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)<br>No live weather imagery</span></p>
+        <nav aria-label="Map controls">
+          <button id="timeline-toggle" aria-expanded="false" aria-controls="timeline" title="Time travel (T)">Time travel <kbd>T</kbd></button>
+          <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights <kbd>L</kbd></button>
+          <button id="screenshot" title="Save map image (S)">Save image</button>
+          <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
+          <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
+        </nav>
+      </footer>
+      <section id="timeline" class="panel" aria-labelledby="timeline-heading" hidden>
+        <div class="panel-heading"><h1 id="timeline-heading">A different moment.</h1><button id="timeline-close" aria-label="Close time travel">Close</button></div>
+        <p>Explore the light. The landscape follows a 2004 seasonal atlas, not historical weather.</p>
+        <label for="datetime">Date and time (UTC)</label>
+        <input id="datetime" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59">
+        <div class="presets">
+          <button id="now">Return to live</button>
+          <button data-season="march">March equinox</button>
+          <button data-season="june">June solstice</button>
+          <button data-season="september">September equinox</button>
+          <button data-season="december">December solstice</button>
+        </div>
+        <label for="year-day">Day of the selected year <output id="day-label"></output></label>
+        <input id="year-day" type="range" min="0" max="364" value="0">
+        <div class="panel-heading"><button id="play" aria-pressed="false">Play a year</button><span>One year in 60 seconds</span></div>
+      </section>
+      <section id="about" class="panel" aria-labelledby="about-heading" hidden>
+        <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
+        <p>Sunlight is calculated for the displayed UTC instant. The soft boundary illustrates twilight; this is not a navigation or sunrise prediction tool.</p>
+        <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
+        <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
+        <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
+        <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>
+        <p>Move the pointer, tap, or focus a control to reveal the interface. Select the map to inspect sunlight at a location.</p>
+        <p class="shortcuts"><kbd>T</kbd> time travel <kbd>L</kbd> lights <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panels</p>
+        <p>Offline operation is available after the offline-ready indicator appears. All twelve seasonal textures and night lights are cached on this device. Your preferences stay in your browser.</p>
+        <a href="https://github.com/jprknight/earth-sunlight-map" target="_blank" rel="noopener noreferrer">Source, limitations, and roadmap</a>
+      </section>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
