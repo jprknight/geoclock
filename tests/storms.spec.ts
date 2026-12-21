@@ -107,6 +107,14 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   response = { json: { events: [report('2026-07-07T12:00:00Z')] } };
   await toggle.click();
   await expect(status).toHaveText('No recent storm positions in NASA EONET; older reports are hidden.');
+  const footerFont = await page.locator('footer .provenance').evaluate((caption) => {
+    const { fontFamily, fontSize } = getComputedStyle(caption);
+    return { fontFamily, fontSize };
+  });
+  for (const text of [status, page.getByRole('button', { name: 'Storm reports', exact: true })]) {
+    await expect(text).toHaveCSS('font-family', footerFont.fontFamily);
+    await expect(text).toHaveCSS('font-size', footerFont.fontSize);
+  }
   await context.setOffline(true);
   await expect(status).toHaveText('Storm reports unavailable offline.');
   response = { json: { events: [report('2026-07-10T12:00:00Z')] } };
