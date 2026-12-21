@@ -1,25 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-test('time travel, controls, settings, screenshot, and mobile layout', async ({ page }) => {
+test('live map controls, settings, screenshot, and mobile layout', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
+  await expect(page.locator('#mode')).toHaveText('LIVE');
+  await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
   await page.keyboard.press('t');
-  await expect(page.locator('#timeline')).toBeVisible();
-  await page.locator('#datetime').fill('2024-06-20T12:30');
-  await page.locator('#datetime').dispatchEvent('change');
-  await expect(page.locator('#clock')).toContainText('12:30:00');
-  await expect(page.locator('#mode')).toHaveText('TIME TRAVEL');
-  await page.getByRole('button', { name: 'December solstice' }).click();
-  await expect(page.locator('#datetime')).toHaveValue(/^2024-12-21T/);
-  await page.getByRole('button', { name: 'Play a year' }).click();
-  await expect(page.locator('#mode')).toHaveText('SEASONAL JOURNEY');
-  await page.getByRole('button', { name: 'Pause journey' }).click();
+  await expect(page.locator('#about')).toBeHidden();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#timeline')).toBeHidden();
   await page.keyboard.press('l');
   await expect(page.locator('#lights-toggle')).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('?');
@@ -38,8 +30,7 @@ test('time travel, controls, settings, screenshot, and mobile layout', async ({ 
   await expect(page.locator('#location')).toContainText('Sun altitude');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.getByRole('button', { name: 'Time travel' }).click();
-  await expect(page.locator('#datetime')).toBeInViewport();
+  await expect(page.locator('#earth')).toBeInViewport();
   expect(errors).toEqual([]);
 });
 
@@ -56,13 +47,9 @@ test('a complete seasonal atlas survives an offline reload on a project subpath'
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await page.keyboard.press('t');
-  await page.locator('#datetime').fill('2024-01-15T00:00');
-  await page.locator('#datetime').dispatchEvent('change');
-  await expect(page.locator('#clock')).toContainText('15 Jan 2024');
-  await page.getByRole('button', { name: 'June solstice' }).click();
-  await expect(page.locator('#datetime')).toHaveValue(/^2024-06-20T/);
-  await expect(page.locator('#solar-summary')).toContainText('23.4°N');
+  await expect(page.locator('#mode')).toHaveText('LIVE');
+  await expect(page.getByRole('button', { name: /Time travel/i })).toHaveCount(0);
+  await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
   await expect(page.locator('#error')).toBeHidden();
 });
 

@@ -1,5 +1,5 @@
 import './style.css';
-import { dayOfYear, daysInYear, parseUTC, seasonalEvent, solarElevation, solarPosition, type Season } from './solar';
+import { solarElevation, solarPosition } from './solar';
 import { EarthRenderer } from './renderer';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -13,22 +13,14 @@ const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
-const dateInput = element<HTMLInputElement>('datetime');
-const yearSlider = element<HTMLInputElement>('year-day');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
-const timeline = element('timeline');
 const about = element('about');
-const mode = element('mode');
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 let settings = { ...defaults };
-let live = true;
 let displayed = new Date();
-let playing = false;
-let playbackStart = 0;
-let playbackOrigin = 0;
 let lastDraw = 0;
 let pendingDraws = 0;
 let renderedDate: Date | null = null;
@@ -84,18 +76,8 @@ const renderer = (() => {
 })();
 
 function updateTime() {
+  displayed = new Date();
   element('clock').textContent = `${dateFormat.format(displayed)} UTC`;
-  mode.textContent = live ? 'LIVE' : playing ? 'SEASONAL JOURNEY' : 'TIME TRAVEL';
-  if (document.activeElement !== dateInput) dateInput.value = displayed.toISOString().slice(0, 16);
-  yearSlider.max = String(daysInYear(displayed.getUTCFullYear()) - 1);
-  yearSlider.value = String(dayOfYear(displayed));
-  element('day-label').textContent = displayed.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-}
-
-function stopPlayback() {
-  playing = false;
-  element('play').textContent = 'Play a year';
-  element('play').setAttribute('aria-pressed', 'false');
 }
 
 async function draw() {
@@ -112,87 +94,29 @@ async function draw() {
     }
   } catch (cause) {
     element('loading').hidden = true;
-    stopPlayback();
     report(cause instanceof Error ? cause.message : 'The map could not be rendered.', cause);
   } finally { pendingDraws--; }
-}
-
-function selectTime(date: Date) {
-  stopPlayback();
-  live = false;
-  displayed = date;
-  dateInput.setCustomValidity('');
-  element('location').textContent = '';
-  updateTime();
-  void draw();
 }
 
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
-  if (settings.autoHide && timeline.hidden && about.hidden) {
+  if (settings.autoHide && about.hidden) {
     idleTimer = setTimeout(() => {
-      if (!document.querySelector(':focus-visible') && timeline.hidden && about.hidden) document.body.classList.add('idle');
+      if (!document.querySelector(':focus-visible') && about.hidden) document.body.classList.add('idle');
     }, 6500);
   }
 }
 
-function panel(target: HTMLElement, open: boolean) {
-  timeline.hidden = true;
-  about.hidden = true;
-  target.hidden = !open;
-  element('timeline-toggle').setAttribute('aria-expanded', String(!timeline.hidden));
-  element('about-toggle').setAttribute('aria-expanded', String(!about.hidden));
+function panel(open: boolean) {
+  about.hidden = !open;
+  element('about-toggle').setAttribute('aria-expanded', String(open));
   wake();
-  if (open) target.querySelector<HTMLButtonElement>('button')?.focus();
+  if (open) about.querySelector<HTMLButtonElement>('button')?.focus();
 }
 
-element('timeline-toggle').onclick = () => panel(timeline, timeline.hidden);
-element('about-toggle').onclick = () => panel(about, about.hidden);
-element('timeline-close').onclick = () => { panel(timeline, false); element('timeline-toggle').focus(); };
-element('about-close').onclick = () => { panel(about, false); element('about-toggle').focus(); };
-element('now').onclick = () => {
-  stopPlayback();
-  live = true;
-  displayed = new Date();
-  dateInput.setCustomValidity('');
-  element('location').textContent = '';
-  updateTime();
-  void draw();
-};
-dateInput.onchange = () => {
-  const date = parseUTC(dateInput.value);
-  if (date) {
-    dateInput.setCustomValidity('');
-    selectTime(date);
-  } else {
-    dateInput.setCustomValidity('Choose a valid UTC date between 1900 and 2100.');
-    dateInput.reportValidity();
-  }
-};
-document.querySelectorAll<HTMLButtonElement>('[data-season]').forEach((button) => {
-  button.onclick = () => selectTime(seasonalEvent(displayed.getUTCFullYear(), button.dataset.season as Season));
-});
-yearSlider.oninput = () => {
-  const date = new Date(displayed);
-  date.setUTCMonth(0, 1 + Number(yearSlider.value));
-  selectTime(date);
-};
-element('play').onclick = () => {
-  if (playing) {
-    stopPlayback();
-    updateTime();
-    return;
-  }
-  live = false;
-  playing = true;
-  playbackStart = performance.now();
-  playbackOrigin = displayed.getTime();
-  element('location').textContent = '';
-  element('play').textContent = 'Pause journey';
-  element('play').setAttribute('aria-pressed', 'true');
-  updateTime();
-};
+element('about-toggle').onclick = () => panel(about.hidden);
+element('about-close').onclick = () => { panel(false); element('about-toggle').focus(); };
 function updateSettingsUI() {
   element('lights-toggle').setAttribute('aria-pressed', String(settings.lights));
   brightness.value = String(settings.brightness);
@@ -264,23 +188,21 @@ canvas.addEventListener('contextlost', (event) => {
   event.preventDefault();
   renderer.ready = false;
   renderedDate = null;
-  stopPlayback();
   report('Graphics context was lost. Waiting for the browser to restore it.');
 });
 canvas.addEventListener('contextrestored', () => { void draw(); });
 document.addEventListener('keydown', (event) => {
   wake();
   if (event.key === 'Escape') {
-    const wasOpen = !timeline.hidden || !about.hidden;
-    const toggle = timeline.hidden ? 'about-toggle' : 'timeline-toggle';
-    panel(timeline, false);
-    if (wasOpen) element(toggle).focus();
+    const wasOpen = !about.hidden;
+    panel(false);
+    if (wasOpen) element('about-toggle').focus();
     return;
   }
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat
     || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
     || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
-  const shortcut: Record<string, string> = { t: 'timeline-toggle', l: 'lights-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
+  const shortcut: Record<string, string> = { l: 'lights-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
   const id = shortcut[event.key.toLowerCase()];
   if (id) { event.preventDefault(); element(id).click(); }
 });
@@ -319,18 +241,12 @@ void draw();
 setInterval(() => {
   if (document.hidden) return;
   const now = performance.now();
-  if (live) displayed = new Date();
-  else if (playing) {
-    const duration = daysInYear(new Date(playbackOrigin).getUTCFullYear()) * 86_400_000;
-    displayed = new Date(playbackOrigin + ((now - playbackStart) % 60000) / 60000 * duration);
-    if (displayed.getUTCFullYear() > 2100) { displayed = new Date('2100-12-31T23:59:00Z'); stopPlayback(); }
-  }
   updateTime();
-  if (pendingDraws === 0 && (playing || (live && now - lastDraw > 10000))) {
+  if (pendingDraws === 0 && now - lastDraw > 10000) {
     lastDraw = now;
     void draw();
   }
 }, 250);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && live) { displayed = new Date(); updateTime(); void draw(); }
+  if (!document.hidden) { updateTime(); void draw(); }
 });

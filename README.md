@@ -7,9 +7,7 @@ A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA se
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
-- UTC time travel between 1900 and 2100, with calculated equinox and solstice presets.
-- A year slider and an optional one-year-in-60-seconds seasonal journey.
-- Smooth blending between twelve NASA monthly Earth textures.
+- Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with time and imagery attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
@@ -23,14 +21,14 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It fills the larg
 
 | Information | Time represented | Important limit |
 | --- | --- | --- |
-| Sunlight and subsolar marker | Displayed UTC instant | Low-order solar ephemeris for visualization, not navigation |
-| Seasonal surface colors | Monthly 2004 Blue Marble composites | A repeating seasonal atlas, not historical conditions for the selected year |
+| Sunlight and subsolar marker | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
+| Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Weather, clouds, and natural events | Not included in this release | No weather freshness or severity claims |
 
-Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Date inputs are UTC even if the device uses another timezone.
+Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
 
-Equinoxes and solstices are found numerically from the model's apparent solar longitude. Presets use hemisphere-neutral names; June is not summer everywhere. The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/grad/solcalc/calcdetails.html), with UTC approximating UT1 and without a full high-precision ephemeris. These are approximate event times.
+The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/grad/solcalc/calcdetails.html), with UTC approximating UT1 and without a full high-precision ephemeris. Solar positions are approximate.
 
 ## Refined feature proposal and release roadmap
 
@@ -38,15 +36,15 @@ The original proposal's strongest direction is **time, understanding, and discov
 
 | Release | Scope | Acceptance gate |
 | --- | --- | --- |
-| 1: A useful ambient Earth (implemented here) | Seasonal time travel, explicit data provenance, night lights, offline atlas, accessible controls, export, settings | UTC correctness, seasonal/polar behavior, production build, browser interaction and offline reload checks |
+| 1: A useful ambient Earth (implemented here) | Live sunlight, current-date seasonal imagery, explicit data provenance, night lights, offline atlas, accessible controls, export, settings | Seasonal/polar behavior, production build, browser interaction and offline reload checks |
 | 2: Trustworthy weather (planned) | Optional observed cloud layer, observation timestamps, stale/unavailable states, bounded recent animation, automatic return to latest frame | Complete NASA/NOAA provider integration tests for CORS, projection, coverage, cadence, timestamp meaning, attribution, missing frames, and request limits before enabling |
-| 3: Quiet discovery (planned) | Opt-in NASA EONET event markers, click-to-inspect details, January/July comparison, richer timeline annotations | Source-specific categories and timestamps, no inference of severity from cloud appearance, keyboard-accessible event list, offline/stale disclosure |
+| 3: Quiet discovery (planned) | Opt-in NASA EONET event markers and click-to-inspect details | Source-specific categories and timestamps, no inference of severity from cloud appearance, keyboard-accessible event list, offline/stale disclosure |
 
 ### Weather design decisions
 
 An image's capture time is not its download time. A daily composite may span an interval and must be labeled as a composite rather than assigned a fictional instantaneous observation time. Staleness thresholds must follow the selected product's documented cadence; a single universal threshold is misleading.
 
-Historical sunlight is computable without satellite archives. Weather time travel is available only within the chosen provider's coverage. Unsupported dates must show "imagery unavailable," not today's weather silently overlaid on an older sunlight calculation. Animation should show its observation range, skip missing observations explicitly, use a small bounded frame buffer, pause when the tab is hidden, and remain off by default.
+Any future weather layer should match the displayed current moment to an appropriately timestamped observation. Animation should show its observation range, skip missing observations explicitly, use a small bounded frame buffer, pause when the tab is hidden, and remain off by default.
 
 The global extent, resolution, access method, and actual temporal frequency of a NOAA product must be verified: regional geostationary imagery is not automatically a seamless global cloud layer. NASA Worldview is a useful interaction precedent, not itself a guarantee that every underlying product is real-time, browser-accessible, or suitable for this application.
 

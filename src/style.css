@@ -37,7 +37,6 @@ kbd { color: #8ca4b3; font-family: inherit; font-size: 10px; border: 1px solid #
 h1, h2 { font-size: 21px; font-weight: 400; margin: 0; letter-spacing: -.025em; }
 .panel p { color: #a7bac5; font-size: 12px; line-height: 1.7; }
 .panel label { display: block; font-size: 11px; margin: 20px 0 9px; color: #c5d6df; }
-.panel input[type="datetime-local"] { display: block; width: 100%; background: #07101a; border: 1px solid #345160; border-radius: 6px; padding: 10px; color: #d7e4ea; }
 .panel input[type="range"] { width: 100%; accent-color: #a4ead6; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .panel button, .panel-heading span { font-size: 11px; }
