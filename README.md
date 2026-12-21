@@ -17,7 +17,7 @@ A quiet, fullscreen-friendly world map with calculated sunlight, blended NASA se
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures and night lights.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
 
-The map uses a 2:1 equirectangular projection, not a 3D globe. Polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
+The map uses a 2:1 equirectangular projection, not a 3D globe. It fills the largest 2:1 rectangle that fits the viewport, with header and controls overlaid; narrower or taller displays retain proportional empty space rather than stretching or cropping the map. Polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
 
 ## What you are actually seeing
 

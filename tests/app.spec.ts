@@ -76,3 +76,23 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#solar-summary')).toContainText('Sun overhead');
 });
+
+test('the map fills the viewport without changing its 2:1 proportions', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const map = await page.locator('#map-stage').boundingBox();
+    expect(map).not.toBeNull();
+    expect(map!.width).toBeCloseTo(Math.min(viewport.width, viewport.height * 2), 0);
+    expect(map!.height).toBeCloseTo(map!.width / 2, 0);
+    expect(map!.x).toBeCloseTo((viewport.width - map!.width) / 2, 0);
+    expect(map!.y).toBeCloseTo((viewport.height - map!.height) / 2, 0);
+  }
+});
