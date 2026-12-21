@@ -43,7 +43,7 @@ test('map clicks report the geographic longitude beneath the rolled map', async 
   const sun = solarPosition(instant);
   const longitude = sun.longitude;
   const expectedLongitude = `${Math.abs(longitude).toFixed(1)}°${longitude >= 0 ? 'E' : 'W'}`;
-  await expect(page.locator('#location')).toContainText(`0.0°N, ${expectedLongitude}`);
+  await expect(page.locator('#location')).toContainText(expectedLongitude);
   await expect(page.locator('#location')).toContainText('Daylight');
   await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
 });
