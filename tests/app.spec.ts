@@ -132,13 +132,14 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await expect(page.locator('#solar-summary')).toHaveCount(0);
 });
 
-test('the complete 2:1 map fills the available space with controls centered above the clock', async ({ page }) => {
+test('the complete 2:1 map fills available space and centers the controls in the clock row when they fit', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  for (const { minMapWidth, ...viewport } of [
-    { width: 1440, height: 900, minMapWidth: 1430 },
-    { width: 1920, height: 1080, minMapWidth: 1900 },
-    { width: 2560, height: 1080, minMapWidth: 2040 },
+  for (const { minMapWidth, sharedRow, ...viewport } of [
+    { width: 1440, height: 900, minMapWidth: 1430, sharedRow: true },
+    { width: 1920, height: 1080, minMapWidth: 1900, sharedRow: true },
+    { width: 2560, height: 1080, minMapWidth: 2040, sharedRow: true },
+    { width: 866, height: 600, minMapWidth: 860, sharedRow: true },
     { width: 390, height: 844, minMapWidth: 380 },
     { width: 844, height: 390, minMapWidth: 660 },
     { width: 667, height: 375, minMapWidth: 630 },
@@ -147,13 +148,18 @@ test('the complete 2:1 map fills the available space with controls centered abov
   ]) {
     await test.step(`${viewport.width} x ${viewport.height}`, async () => {
       await page.setViewportSize(viewport);
-      const [map, frame, controls, clock] = await Promise.all([
+      const [map, frame, controls, clock, local, utc, date] = await Promise.all([
         page.locator('#earth').boundingBox(),
         page.locator('.clock-case').boundingBox(),
         page.locator('.chrome').boundingBox(),
         page.locator('#map-clock-overlay').boundingBox(),
+        page.locator('#local-time').boundingBox(),
+        page.locator('#utc-time').boundingBox(),
+        page.locator('#local-date').boundingBox(),
       ]);
-      if (!map || !frame || !controls || !clock) throw new Error('Expected the map and its overlays to be visible');
+      if (!map || !frame || !controls || !clock || !local || !utc || !date) {
+        throw new Error('Expected the map and its overlays to be visible');
+      }
       await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeAttached();
       await expect(page.locator('.clock-face, .minute-dial')).toHaveCount(0);
       expect(map.width).toBeGreaterThanOrEqual(minMapWidth);
@@ -166,7 +172,14 @@ test('the complete 2:1 map fills the available space with controls centered abov
       expect(controls.x + controls.width).toBeLessThanOrEqual(map.x + map.width);
       expect(controls.x + controls.width / 2).toBeCloseTo(map.x + map.width / 2, 0);
       expect(controls.y).toBeGreaterThan(map.y + map.height / 2);
-      expect(controls.y + controls.height).toBeCloseTo(clock.y, 0);
+      if (sharedRow) {
+        expect(controls.y + controls.height / 2).toBeCloseTo(local.y + local.height / 2, 0);
+        expect(controls.y + controls.height / 2).toBeCloseTo(date.y + date.height / 2, 0);
+        expect(utc.x + utc.width).toBeLessThan(controls.x);
+        expect(controls.x + controls.width).toBeLessThan(date.x);
+      } else {
+        expect(controls.y + controls.height).toBeLessThan(local.y);
+      }
       expect(clock.y + clock.height).toBeCloseTo(map.y + map.height, 0);
       expect(controls.height).toBeLessThanOrEqual(30);
       expect(Math.min(viewport.width - frame.width, viewport.height - frame.height)).toBeLessThan(1);

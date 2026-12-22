@@ -29,17 +29,19 @@
             </div>
             <div class="map-bottom">
               <output id="location" aria-live="polite"></output>
-              <nav class="chrome" aria-label="Map controls">
-                <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights</button>
-                <button id="storms-toggle" aria-pressed="true" aria-controls="storm-markers storm-footer">Storms</button>
-                <button id="cities-toggle" aria-pressed="true" aria-controls="city-markers">Cities</button>
-                <button id="screenshot" title="Save map image (S)">Save image</button>
-                <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
-                <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
-              </nav>
-              <div id="map-clock-overlay" class="map-clock-overlay" aria-label="Current time">
-                <time id="local-time"></time>
-                <time id="utc-time"></time>
+              <div id="map-clock-overlay" class="map-clock-overlay">
+                <nav class="chrome" aria-label="Map controls">
+                  <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights</button>
+                  <button id="storms-toggle" aria-pressed="true" aria-controls="storm-markers storm-footer">Storms</button>
+                  <button id="cities-toggle" aria-pressed="true" aria-controls="city-markers">Cities</button>
+                  <button id="screenshot" title="Save map image (S)">Save image</button>
+                  <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
+                  <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
+                </nav>
+                <div class="clock-times">
+                  <time id="local-time"></time>
+                  <time id="utc-time"></time>
+                </div>
                 <time id="local-date"></time>
               </div>
             </div>
