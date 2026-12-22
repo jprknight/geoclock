@@ -30,6 +30,8 @@ const majorCities: TimezoneCity[] = [
   { city: 'Auckland', latitude: -36.866667, longitude: 174.766667, timeZone: 'Pacific/Auckland' },
   { city: 'Singapore', latitude: 1.283333, longitude: 103.85, timeZone: 'Asia/Singapore' },
   { city: 'Shanghai', latitude: 31.233333, longitude: 121.466667, timeZone: 'Asia/Shanghai' },
+  { city: 'Beijing', latitude: 39.9042, longitude: 116.4074, timeZone: 'Asia/Shanghai' },
+  { city: 'Taipei', latitude: 25.05, longitude: 121.5, timeZone: 'Asia/Taipei' },
   { city: 'Berlin', latitude: 52.5, longitude: 13.366667, timeZone: 'Europe/Berlin' },
   { city: 'Madrid', latitude: 40.4, longitude: -3.683333, timeZone: 'Europe/Madrid' },
   { city: 'Rome', latitude: 41.9, longitude: 12.483333, timeZone: 'Europe/Rome' },
