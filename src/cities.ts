@@ -11,7 +11,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Bangkok', latitude: 13.75, longitude: 100.516667, timeZone: 'Asia/Bangkok' },
   { city: 'Tokyo', latitude: 35.654444, longitude: 139.744722, timeZone: 'Asia/Tokyo' },
   { city: 'Sydney', latitude: -33.866667, longitude: 151.216667, timeZone: 'Australia/Sydney' },
-  { city: 'Cape Town', latitude: -33.9249, longitude: 18.4241, timeZone: 'Africa/Johannesburg' },
+  { city: 'Johannesburg', latitude: -26.25, longitude: 28, timeZone: 'Africa/Johannesburg' },
   { city: 'Los Angeles', latitude: 34.052222, longitude: -118.242778, timeZone: 'America/Los_Angeles' },
   { city: 'Seattle', latitude: 47.6062, longitude: -122.3321, timeZone: 'America/Los_Angeles' },
   { city: 'Miami', latitude: 25.7617, longitude: -80.1918, timeZone: 'America/New_York' },
@@ -28,6 +28,11 @@ const majorCities: TimezoneCity[] = [
   { city: 'Auckland', latitude: -36.866667, longitude: 174.766667, timeZone: 'Pacific/Auckland' },
   { city: 'Singapore', latitude: 1.283333, longitude: 103.85, timeZone: 'Asia/Singapore' },
   { city: 'Shanghai', latitude: 31.233333, longitude: 121.466667, timeZone: 'Asia/Shanghai' },
+  { city: 'Paris', latitude: 48.866667, longitude: 2.333333, timeZone: 'Europe/Paris' },
+  { city: 'Berlin', latitude: 52.5, longitude: 13.366667, timeZone: 'Europe/Berlin' },
+  { city: 'Madrid', latitude: 40.4, longitude: -3.683333, timeZone: 'Europe/Madrid' },
+  { city: 'Rome', latitude: 41.9, longitude: 12.483333, timeZone: 'Europe/Rome' },
+  { city: 'Istanbul', latitude: 41.016667, longitude: 28.966667, timeZone: 'Europe/Istanbul' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {

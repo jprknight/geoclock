@@ -38,7 +38,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .storm-marker::before { content: ""; width: 10px; height: 10px; border: 1px solid #fff1cc; border-radius: 50%; background: #e8a657; box-shadow: 0 0 0 2px #080e18; }
 .storm-marker:hover, .storm-marker:focus-visible { background: #080e18a8; }
 #city-markers { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
-.city-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 14px; height: 18px; padding: 0; border: 0; background: none; pointer-events: auto; }
+.city-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 10px; height: 10px; padding: 0; border: 0; background: none; pointer-events: auto; }
 .city-marker:hover { background: none; }
 .city-dot { width: 6px; height: 6px; border: 1px solid #080e18; border-radius: 50%; background: #e5ce96; }
 .city-label { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); padding: 2px 4px; border: 1px solid #ffffff50; border-radius: 4px; background: #080e18c9; color: #f0eee8; font-size: clamp(8px, .72vw, 10px); line-height: 1.2; text-shadow: 0 1px 3px #000; white-space: nowrap; }
