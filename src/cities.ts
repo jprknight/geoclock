@@ -47,7 +47,6 @@ const majorCities: TimezoneCity[] = [
   { city: 'Helsinki', latitude: 60.166667, longitude: 24.966667, timeZone: 'Europe/Helsinki' },
   { city: 'New Delhi', latitude: 28.6139, longitude: 77.209, timeZone: 'Asia/Kolkata' },
   { city: 'Chennai', latitude: 13.0827, longitude: 80.2707, timeZone: 'Asia/Kolkata' },
-  { city: 'Rio de Janeiro', latitude: -22.9068, longitude: -43.1729, timeZone: 'America/Sao_Paulo' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {

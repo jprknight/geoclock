@@ -82,7 +82,7 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectReadableCityLabels(page);
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(45);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(44);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
     'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore', 'Shanghai',
@@ -200,7 +200,6 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Helsinki', '5:00:00 PM', 'Europe/Helsinki', 'Fri, Jan 2'],
     ['New Delhi', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
     ['Chennai', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
-    ['Rio de Janeiro', '12:00:00 PM', 'America/Sao_Paulo', 'Fri, Jan 2'],
     ['Cape Town', '5:00:00 PM', 'Africa/Johannesburg', 'Fri, Jan 2'],
     ['Beijing', '11:00:00 PM', 'Asia/Shanghai', 'Fri, Jan 2'],
     ['Taipei', '11:00:00 PM', 'Asia/Taipei', 'Fri, Jan 2'],
@@ -243,7 +242,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(45);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(44);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -259,6 +258,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(45);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(44);
   await expectReadableCityLabels(page);
 });
