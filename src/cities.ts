@@ -40,6 +40,8 @@ const majorCities: TimezoneCity[] = [
   { city: 'Montréal', latitude: 45.5017, longitude: -73.5673, timeZone: 'America/Toronto' },
   { city: 'Honolulu', latitude: 21.306944, longitude: -157.858333, timeZone: 'Pacific/Honolulu' },
   { city: 'Easter Island', latitude: -27.15, longitude: -109.433333, timeZone: 'Pacific/Easter' },
+  { city: 'Oslo', latitude: 59.9139, longitude: 10.7522, timeZone: 'Europe/Oslo' },
+  { city: 'Helsinki', latitude: 60.166667, longitude: 24.966667, timeZone: 'Europe/Helsinki' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
