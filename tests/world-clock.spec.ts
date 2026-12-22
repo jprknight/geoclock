@@ -81,9 +81,9 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(24);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(25);
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
-    'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore']) {
+    'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore', 'Shanghai']) {
     await expect(page.getByRole('button', { name: `Local time in ${city}`, exact: true })).toBeVisible();
   }
 
@@ -179,6 +179,7 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Perth', '11:00:00 PM', 'Australia/Perth', 'Fri, Jan 2'],
     ['Auckland', '4:00:00 AM', 'Pacific/Auckland', 'Sat, Jan 3'],
     ['Singapore', '11:00:00 PM', 'Asia/Singapore', 'Fri, Jan 2'],
+    ['Shanghai', '11:00:00 PM', 'Asia/Shanghai', 'Fri, Jan 2'],
   ]) {
     await page.getByRole('button', { name: `Local time in ${city}`, exact: true }).focus();
     await expect(page.locator('#city-name')).toHaveText(city);
@@ -218,7 +219,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(24);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(25);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -234,6 +235,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(24);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(25);
   await expectReadableCityLabels(page);
 });

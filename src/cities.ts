@@ -27,6 +27,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Perth', latitude: -31.95, longitude: 115.85, timeZone: 'Australia/Perth' },
   { city: 'Auckland', latitude: -36.866667, longitude: 174.766667, timeZone: 'Pacific/Auckland' },
   { city: 'Singapore', latitude: 1.283333, longitude: 103.85, timeZone: 'Asia/Singapore' },
+  { city: 'Shanghai', latitude: 31.233333, longitude: 121.466667, timeZone: 'Asia/Shanghai' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
