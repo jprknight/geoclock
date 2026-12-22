@@ -33,6 +33,8 @@ const majorCities: TimezoneCity[] = [
   { city: 'Madrid', latitude: 40.4, longitude: -3.683333, timeZone: 'Europe/Madrid' },
   { city: 'Rome', latitude: 41.9, longitude: 12.483333, timeZone: 'Europe/Rome' },
   { city: 'Istanbul', latitude: 41.016667, longitude: 28.966667, timeZone: 'Europe/Istanbul' },
+  { city: 'Nuuk', latitude: 64.183333, longitude: -51.733333, timeZone: 'America/Nuuk' },
+  { city: 'Reykjavík', latitude: 64.15, longitude: -21.85, timeZone: 'Atlantic/Reykjavik' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
