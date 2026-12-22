@@ -82,7 +82,7 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectReadableCityLabels(page);
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(39);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(43);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
     'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore', 'Shanghai',
@@ -197,6 +197,10 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Easter Island', '10:00:00 AM', 'Pacific/Easter', 'Fri, Jan 2'],
     ['Oslo', '4:00:00 PM', 'Europe/Oslo', 'Fri, Jan 2'],
     ['Helsinki', '5:00:00 PM', 'Europe/Helsinki', 'Fri, Jan 2'],
+    ['New Delhi', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
+    ['Hyderabad', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
+    ['Pune', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
+    ['Chennai', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
   ]) {
     await page.getByRole('button', { name: `Local time in ${city}`, exact: true }).focus();
     await expect(page.locator('#city-name')).toHaveText(city);
@@ -236,7 +240,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(39);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(43);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -252,6 +256,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(39);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(43);
   await expectReadableCityLabels(page);
 });

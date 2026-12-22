@@ -42,6 +42,10 @@ const majorCities: TimezoneCity[] = [
   { city: 'Easter Island', latitude: -27.15, longitude: -109.433333, timeZone: 'Pacific/Easter' },
   { city: 'Oslo', latitude: 59.9139, longitude: 10.7522, timeZone: 'Europe/Oslo' },
   { city: 'Helsinki', latitude: 60.166667, longitude: 24.966667, timeZone: 'Europe/Helsinki' },
+  { city: 'New Delhi', latitude: 28.6139, longitude: 77.209, timeZone: 'Asia/Kolkata' },
+  { city: 'Hyderabad', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata' },
+  { city: 'Pune', latitude: 18.5204, longitude: 73.8567, timeZone: 'Asia/Kolkata' },
+  { city: 'Chennai', latitude: 13.0827, longitude: 80.2707, timeZone: 'Asia/Kolkata' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
