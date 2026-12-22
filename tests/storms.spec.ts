@@ -10,7 +10,7 @@ const report = (date: string) => ({
   sources: [{ id: 'NOAA_NHC', url: 'https://www.nhc.noaa.gov/' }],
 });
 
-test('storms are opt-in and markers open source-attributed details at the reported location', async ({ page }) => {
+test('storms start enabled and markers open source-attributed details at the reported location', async ({ page }) => {
   const now = '2026-07-10T17:00:00Z';
   await page.clock.setFixedTime(new Date(now));
   let requests = 0;
@@ -20,12 +20,11 @@ test('storms are opt-in and markers open source-attributed details at the report
   });
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  expect(requests).toBe(0);
   await expect(page.locator('footer')).not.toContainText('No live weather imagery');
   const toggle = page.getByRole('button', { name: 'Storms', exact: true });
-  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('status').filter({ hasText: '1 named tropical cyclone' })).toBeVisible();
+  await expect(page.locator('#storm-status')).toContainText('1 named tropical cyclone');
+  await expect(page.locator('#storm-status')).toBeHidden();
   expect(requests).toBe(1);
 
   const marker = page.getByRole('button', { name: 'Hurricane Ada' });
@@ -82,11 +81,17 @@ test('storms are opt-in and markers open source-attributed details at the report
   await expect(panel).toBeHidden();
   await expect(marker).toBeFocused();
   await page.setViewportSize({ width: 844, height: 300 });
+  await page.getByRole('button', { name: 'About', exact: true }).click();
   await page.getByRole('button', { name: 'Storm reports', exact: true }).click();
+  await expect(page.locator('#about')).toBeHidden();
   await expect(panel.getByRole('button', { name: 'Close storm reports' })).toBeInViewport();
   await panel.getByRole('button', { name: 'Close storm reports' }).click();
+  await expect(toggle).toBeFocused();
   await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(marker).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(requests).toBe(1);
 });
 
 test('storms distinguish unavailable, empty, and out-of-date reports', async ({ page, context }) => {
@@ -96,7 +101,6 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   await page.goto('./');
   const toggle = page.getByRole('button', { name: 'Storms', exact: true });
   const status = page.locator('#storm-status');
-  await toggle.click();
   await expect(status).toHaveText('Storm reports unavailable from NASA EONET.');
   await expect(page.locator('#error')).toBeHidden();
   await toggle.click();
@@ -107,14 +111,9 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   response = { json: { events: [report('2026-07-07T12:00:00Z')] } };
   await toggle.click();
   await expect(status).toHaveText('No recent storm positions in NASA EONET; older reports are hidden.');
-  const footerFont = await page.locator('footer .provenance').evaluate((caption) => {
-    const { fontFamily, fontSize } = getComputedStyle(caption);
-    return { fontFamily, fontSize };
-  });
-  for (const text of [status, page.getByRole('button', { name: 'Storm reports', exact: true })]) {
-    await expect(text).toHaveCSS('font-family', footerFont.fontFamily);
-    await expect(text).toHaveCSS('font-size', footerFont.fontSize);
-  }
+  await expect(status).toBeHidden();
+  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await expect(status).toBeVisible();
   await context.setOffline(true);
   await expect(status).toHaveText('Storm reports unavailable offline.');
   response = { json: { events: [report('2026-07-10T12:00:00Z')] } };

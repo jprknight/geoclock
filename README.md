@@ -12,8 +12,9 @@ A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere cen
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
-- Optional, off-by-default dots for 15 major cities, with names where they fit and ticking local time on hover or tap.
-- Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
+- Dots for 15 major cities, on by default, with names where they fit and ticking local time on hover or tap.
+- Named tropical cyclone markers, on by default, with reported positions, UTC timestamps, and source links.
+- Compact controls with connection status, data credits, and storm-report status inside About.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, time scale, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
@@ -38,7 +39,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 ## Storms
 
-Select **Storms** to show named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Open a marker or **Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
+The **Storms** layer starts enabled and checks for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select **Storms** to disable the layer and its feed requests. Open a marker or **About > Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. PNG exports include visible storm markers with NASA EONET attribution, but not the report panel. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 

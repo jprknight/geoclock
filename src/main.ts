@@ -437,6 +437,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 connectionStatus();
 updateSettingsUI();
 updateTime();
+cities.setEnabled(true);
+storms.setEnabled(true);
 wake();
 void draw();
 setInterval(() => {

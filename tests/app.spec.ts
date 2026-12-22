@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
+    (route) => route.fulfill({ json: { events: [] } }));
+});
+
 test('live map controls, settings, screenshot, and mobile layout', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -8,6 +13,13 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
+  await expect(page.locator('#storms-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#cities-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(15);
+  await expect(page.locator('#connection')).toBeHidden();
+  await expect(page.locator('.provenance')).toBeHidden();
+  await expect(page.locator('#storm-status')).toBeHidden();
+  await expect(page.locator('footer')).toHaveText('Lights Storms Cities Save image Fullscreen About');
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
   await expect(page.locator('#utc-time')).toContainText('UTC');
@@ -19,6 +31,9 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('#lights-toggle')).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('?');
   await expect(page.locator('#about')).toBeVisible();
+  await expect(page.locator('#connection')).toBeVisible();
+  await expect(page.locator('.provenance')).toBeVisible();
+  await expect(page.locator('#storm-status')).toBeVisible();
   await page.locator('#auto-hide').uncheck();
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
@@ -97,11 +112,11 @@ test('the complete 2:1 map uses the available space without covering the control
   for (const { minMapWidth, ...viewport } of [
     { width: 1440, height: 900, minMapWidth: 1430 },
     { width: 1920, height: 1080, minMapWidth: 1900 },
-    { width: 2560, height: 1080, minMapWidth: 1930 },
+    { width: 2560, height: 1080, minMapWidth: 2040 },
     { width: 390, height: 844, minMapWidth: 380 },
-    { width: 844, height: 390, minMapWidth: 560 },
-    { width: 667, height: 375, minMapWidth: 530 },
-    { width: 568, height: 320, minMapWidth: 420 },
+    { width: 844, height: 390, minMapWidth: 660 },
+    { width: 667, height: 375, minMapWidth: 630 },
+    { width: 568, height: 320, minMapWidth: 530 },
     { width: 320, height: 568, minMapWidth: 310 },
   ]) {
     await test.step(`${viewport.width} x ${viewport.height}`, async () => {
@@ -121,6 +136,7 @@ test('the complete 2:1 map uses the available space without covering the control
       expect(frame.y).toBeGreaterThanOrEqual(0);
       expect(frame.y + frame.height).toBeLessThanOrEqual(controls.y);
       expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height);
+      expect(controls.height).toBeLessThanOrEqual(viewport.width < 350 ? 58 : 30);
       expect(Math.min(viewport.width - frame.width, controls.y - frame.height)).toBeLessThan(1);
     });
   }

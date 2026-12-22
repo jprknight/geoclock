@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarElevation, solarPosition } from '../src/solar';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
+    (route) => route.fulfill({ json: { events: [] } }));
+});
+
 async function expectReadableCityLabels(page: Page) {
   const labels = page.locator('.city-label:visible');
   await expect(labels.first()).toBeVisible();
@@ -70,6 +75,8 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expect(page.locator('#loading')).toBeHidden();
 
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
@@ -145,7 +152,6 @@ test('major-city dots align with their coordinates on the map and in PNG exports
 test('city popups open with the current time and keep ticking across midnight', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-02T14:59:57Z'));
   await page.goto('./');
-  await page.getByRole('button', { name: 'Cities', exact: true }).click();
   await page.clock.setFixedTime(new Date('2026-01-02T14:59:59Z'));
   await expect(page.locator('#utc-time')).toHaveText('14:59:59 UTC');
   await page.getByRole('button', { name: 'Local time in Tokyo' }).focus();
@@ -188,7 +194,6 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await toggle.click();
   await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(15);
   await expectReadableCityLabels(page);
 

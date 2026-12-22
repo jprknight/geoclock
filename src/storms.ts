@@ -52,7 +52,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     if (panel.hidden) return false;
     panel.hidden = true;
     reportsButton.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) (returnFocus.isConnected && !footer.hidden ? returnFocus : toggle).focus();
+    if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
     onPanelChange();
     return true;
   }
@@ -113,7 +113,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       overlay.append(marker);
     }
     if (reportHadFocus) close.focus();
-    if (markerHadFocus) reportsButton.focus();
+    if (markerHadFocus) toggle.focus();
   }
 
   function cancelRefresh() {
@@ -157,8 +157,8 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     }
   }
 
-  toggle.onclick = () => {
-    enabled = !enabled;
+  function setEnabled(value: boolean) {
+    enabled = value;
     toggle.setAttribute('aria-pressed', String(enabled));
     footer.hidden = !enabled;
     if (enabled) {
@@ -169,7 +169,8 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       closePanel(false);
       render([]);
     }
-  };
+  }
+  toggle.onclick = () => setEnabled(!enabled);
   reportsButton.onclick = () => openPanel(reportsButton);
   close.onclick = () => closePanel();
   window.addEventListener('online', () => { void refresh(); });
@@ -185,6 +186,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   });
   return {
     closePanel,
+    setEnabled,
     updateCenterLongitude(longitude: number) {
       centerLongitude = longitude;
       reposition();
