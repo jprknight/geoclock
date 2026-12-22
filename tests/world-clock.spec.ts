@@ -33,11 +33,11 @@ test('centers the moving map on the Sun and resolves hovered civil time', async 
 
   const map = await page.locator('#map-stage').boundingBox();
   if (!map) throw new Error('Expected the world clock map to be visible');
-  const darwin = { latitude: -12.46, longitude: 130.84 };
+  const nearDarwin = { latitude: -16.46, longitude: 130.84 };
   const subsolar = solarPosition(instant);
-  const offset = ((darwin.longitude - subsolar.longitude + 540) % 360 + 360) % 360 - 180;
+  const offset = ((nearDarwin.longitude - subsolar.longitude + 540) % 360 + 360) % 360 - 180;
   const x = map.x + ((offset + 180) / 360) * map.width;
-  const y = map.y + ((90 - darwin.latitude) / 180) * map.height;
+  const y = map.y + ((90 - nearDarwin.latitude) / 180) * map.height;
   await page.mouse.move(x, y);
 
   const tooltip = page.getByRole('tooltip');
@@ -81,7 +81,7 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(29);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(30);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
     'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore', 'Shanghai',
@@ -179,6 +179,7 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Lagos', '4:00:00 PM', 'Africa/Lagos', 'Fri, Jan 2'],
     ['Nairobi', '6:00:00 PM', 'Africa/Nairobi', 'Fri, Jan 2'],
     ['Perth', '11:00:00 PM', 'Australia/Perth', 'Fri, Jan 2'],
+    ['Darwin', '12:30:00 AM', 'Australia/Darwin', 'Sat, Jan 3'],
     ['Auckland', '4:00:00 AM', 'Pacific/Auckland', 'Sat, Jan 3'],
     ['Singapore', '11:00:00 PM', 'Asia/Singapore', 'Fri, Jan 2'],
     ['Shanghai', '11:00:00 PM', 'Asia/Shanghai', 'Fri, Jan 2'],
@@ -225,7 +226,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(29);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(30);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -241,6 +242,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(29);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(30);
   await expectReadableCityLabels(page);
 });
