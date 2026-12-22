@@ -24,6 +24,9 @@ const majorCities: TimezoneCity[] = [
   { city: 'Bogotá', latitude: 4.6, longitude: -74.083333, timeZone: 'America/Bogota' },
   { city: 'Lagos', latitude: 6.45, longitude: 3.4, timeZone: 'Africa/Lagos' },
   { city: 'Nairobi', latitude: -1.283333, longitude: 36.816667, timeZone: 'Africa/Nairobi' },
+  { city: 'Perth', latitude: -31.95, longitude: 115.85, timeZone: 'Australia/Perth' },
+  { city: 'Auckland', latitude: -36.866667, longitude: 174.766667, timeZone: 'Pacific/Auckland' },
+  { city: 'Singapore', latitude: 1.283333, longitude: 103.85, timeZone: 'Asia/Singapore' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {

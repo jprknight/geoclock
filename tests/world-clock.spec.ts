@@ -81,9 +81,9 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(21);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(24);
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
-    'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi']) {
+    'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore']) {
     await expect(page.getByRole('button', { name: `Local time in ${city}`, exact: true })).toBeVisible();
   }
 
@@ -165,22 +165,26 @@ test('city popups open with the current time and keep ticking across midnight', 
   await expect(tooltip).toContainText('Sat, Jan 3');
 });
 
-test('new South American and African cities show their own civil times', async ({ page }) => {
+test('new cities show their own civil times and local dates', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-02T15:00:00Z'));
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  for (const [city, time, zone] of [
-    ['Buenos Aires', '12:00:00 PM', 'America/Argentina/Buenos_Aires'],
-    ['Santiago', '12:00:00 PM', 'America/Santiago'],
-    ['Lima', '10:00:00 AM', 'America/Lima'],
-    ['Bogotá', '10:00:00 AM', 'America/Bogota'],
-    ['Lagos', '4:00:00 PM', 'Africa/Lagos'],
-    ['Nairobi', '6:00:00 PM', 'Africa/Nairobi'],
+  for (const [city, time, zone, date] of [
+    ['Buenos Aires', '12:00:00 PM', 'America/Argentina/Buenos_Aires', 'Fri, Jan 2'],
+    ['Santiago', '12:00:00 PM', 'America/Santiago', 'Fri, Jan 2'],
+    ['Lima', '10:00:00 AM', 'America/Lima', 'Fri, Jan 2'],
+    ['Bogotá', '10:00:00 AM', 'America/Bogota', 'Fri, Jan 2'],
+    ['Lagos', '4:00:00 PM', 'Africa/Lagos', 'Fri, Jan 2'],
+    ['Nairobi', '6:00:00 PM', 'Africa/Nairobi', 'Fri, Jan 2'],
+    ['Perth', '11:00:00 PM', 'Australia/Perth', 'Fri, Jan 2'],
+    ['Auckland', '4:00:00 AM', 'Pacific/Auckland', 'Sat, Jan 3'],
+    ['Singapore', '11:00:00 PM', 'Asia/Singapore', 'Fri, Jan 2'],
   ]) {
     await page.getByRole('button', { name: `Local time in ${city}`, exact: true }).focus();
     await expect(page.locator('#city-name')).toHaveText(city);
     await expect(page.locator('#city-time')).toHaveText(time);
     await expect(page.locator('#city-offset')).toContainText(zone);
+    await expect(page.locator('#city-date')).toHaveText(date);
   }
 });
 
@@ -214,7 +218,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(21);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(24);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -230,6 +234,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(21);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(24);
   await expectReadableCityLabels(page);
 });
