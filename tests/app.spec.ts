@@ -15,7 +15,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#storms-toggle')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#cities-toggle')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(35);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(36);
   await expect(page.locator('#connection')).toBeHidden();
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();
