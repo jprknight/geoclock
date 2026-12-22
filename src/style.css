@@ -62,7 +62,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #loading { position: absolute; z-index: 5; inset: 45% 0 auto; text-align: center; color: #f3e7c2; }
 #location { z-index: 5; justify-self: center; max-width: 95%; width: max-content; margin-bottom: 5px; background: #080e18df; border-radius: 5px; font-size: 12px; padding: 7px 10px; }
 #location:empty { display: none; }
-.chrome { grid-area: controls; z-index: 5; justify-self: center; max-width: 100%; margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.chrome { grid-area: controls; z-index: 5; justify-self: center; width: max-content; max-width: 100%; margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .caption { font-size: 9px; letter-spacing: .2em; line-height: 1.8; margin: 0; }
 .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9ce6d0; margin-right: 7px; }
 #connection, .provenance, #storm-footer { font-size: 10px; }
@@ -111,7 +111,7 @@ body.idle .chrome { display: none; }
   .map-clock-overlay { padding: 8px 7px 5px; font-size: 10px; }
   #location { font-size: 10px; }
 }
-@media (max-width: 350px) {
+@container (max-width: 420px) {
   .chrome { gap: 3px; }
   .chrome button { padding-inline: 3px; font-size: 10px; }
 }
