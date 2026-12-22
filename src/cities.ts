@@ -12,6 +12,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Tokyo', latitude: 35.654444, longitude: 139.744722, timeZone: 'Asia/Tokyo' },
   { city: 'Sydney', latitude: -33.866667, longitude: 151.216667, timeZone: 'Australia/Sydney' },
   { city: 'Johannesburg', latitude: -26.25, longitude: 28, timeZone: 'Africa/Johannesburg' },
+  { city: 'Cape Town', latitude: -33.9249, longitude: 18.4241, timeZone: 'Africa/Johannesburg' },
   { city: 'Los Angeles', latitude: 34.052222, longitude: -118.242778, timeZone: 'America/Los_Angeles' },
   { city: 'Seattle', latitude: 47.6062, longitude: -122.3321, timeZone: 'America/Los_Angeles' },
   { city: 'Miami', latitude: 25.7617, longitude: -80.1918, timeZone: 'America/New_York' },
@@ -43,8 +44,6 @@ const majorCities: TimezoneCity[] = [
   { city: 'Oslo', latitude: 59.9139, longitude: 10.7522, timeZone: 'Europe/Oslo' },
   { city: 'Helsinki', latitude: 60.166667, longitude: 24.966667, timeZone: 'Europe/Helsinki' },
   { city: 'New Delhi', latitude: 28.6139, longitude: 77.209, timeZone: 'Asia/Kolkata' },
-  { city: 'Hyderabad', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata' },
-  { city: 'Pune', latitude: 18.5204, longitude: 73.8567, timeZone: 'Asia/Kolkata' },
   { city: 'Chennai', latitude: 13.0827, longitude: 80.2707, timeZone: 'Asia/Kolkata' },
   { city: 'Rio de Janeiro', latitude: -22.9068, longitude: -43.1729, timeZone: 'America/Sao_Paulo' },
 ];
