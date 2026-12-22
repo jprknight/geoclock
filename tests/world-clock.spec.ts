@@ -1,5 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarElevation, solarPosition } from '../src/solar';
+
+async function expectReadableCityLabels(page: Page) {
+  const labels = page.locator('.city-label:visible');
+  await expect(labels.first()).toBeVisible();
+  await expect.poll(() => labels.evaluateAll((elements) => {
+    const map = document.querySelector('#map-stage')!.getBoundingClientRect();
+    const boxes = elements.map((element) => element.getBoundingClientRect());
+    return elements.filter((_, i) => {
+      const a = boxes[i];
+      return a.left < map.left || a.right > map.right || a.top < map.top || a.bottom > map.bottom
+        || boxes.slice(i + 1).some((b) => a.left < b.right && a.right > b.left
+          && a.top < b.bottom && a.bottom > b.top);
+    }).map((element) => element.textContent);
+  })).toEqual([]);
+}
 
 test('centers the moving map on the Sun and resolves hovered civil time', async ({ page }) => {
   const instant = new Date('2026-01-02T15:00:00Z');
@@ -59,7 +74,10 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(9);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(15);
+  for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca']) {
+    await expect(page.getByRole('button', { name: `Local time in ${city}`, exact: true })).toBeVisible();
+  }
 
   const london = page.getByRole('button', { name: 'Local time in London' });
   const londonDot = london.locator('.city-dot');
@@ -109,8 +127,6 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   expect(dotPixel.slice(0, 3)).toEqual([0xe5, 0xce, 0x96]);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#city-markers .city-marker:visible')).toHaveCount(7);
-  await expect(page.getByRole('button', { name: 'Local time in Mumbai' })).toBeHidden();
 
   const evening = new Date('2026-01-02T23:30:00Z');
   await page.clock.setFixedTime(evening);
@@ -123,7 +139,48 @@ test('major-city dots align with their coordinates on the map and in PNG exports
     if (!bounds) throw new Error('Expected the London dot to be visible');
     return Math.abs(bounds.x + bounds.width / 2 - eveningX);
   }).toBeLessThan(0.5);
-  const label = await london.getByText('London', { exact: true }).boundingBox();
-  if (!label) throw new Error('Expected the London label to be visible');
-  expect(label.x + label.width).toBeLessThan(eveningX);
+  await expectReadableCityLabels(page);
+});
+
+test('city popups open with the current time and keep ticking across midnight', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-01-02T14:59:57Z'));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Cities', exact: true }).click();
+  await page.clock.setFixedTime(new Date('2026-01-02T14:59:59Z'));
+  await expect(page.locator('#utc-time')).toHaveText('14:59:59 UTC');
+  await page.getByRole('button', { name: 'Local time in Tokyo' }).focus();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toContainText('11:59:59 PM');
+  await expect(tooltip).toContainText('Fri, Jan 2');
+
+  await page.clock.setFixedTime(new Date('2026-01-02T15:00:02Z'));
+  await expect(tooltip).toContainText('12:00:02 AM');
+  await expect(tooltip).toContainText('Sat, Jan 3');
+});
+
+test('crowded names yield to dots that still open city popups on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.setFixedTime(new Date('2026-01-02T12:00:00Z'));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const toggle = page.getByRole('button', { name: 'Cities', exact: true });
+  await toggle.click();
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(15);
+  await expectReadableCityLabels(page);
+
+  const dotOnly = page.locator('.city-marker.dot-only').first();
+  await expect(dotOnly).toBeVisible();
+  const name = await dotOnly.locator('.city-label').textContent();
+  if (!name) throw new Error('Expected a city name for the dot');
+  await expect(dotOnly.locator('.city-label')).toBeHidden();
+  await dotOnly.locator('.city-dot').hover();
+  await expect(page.locator('#city-name')).toHaveText(name);
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await toggle.press('Enter');
+  await expect(page.getByRole('tooltip')).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(15);
+  await expectReadableCityLabels(page);
 });

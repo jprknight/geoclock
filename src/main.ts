@@ -168,6 +168,7 @@ element<HTMLButtonElement>('cities-toggle').onclick = () => {
   const enabled = toggle.getAttribute('aria-pressed') !== 'true';
   toggle.setAttribute('aria-pressed', String(enabled));
   cities.setEnabled(enabled);
+  if (!enabled) worldClock.hideTooltip();
 };
 brightness.oninput = () => {
   settings.brightness = Number(brightness.value);
@@ -273,26 +274,28 @@ element('screenshot').onclick = () => {
     ctx.fillStyle = '#080e18';
   }
   for (const { dot, label } of cityMarkers) {
-    const bounds = label.getBoundingClientRect();
     const style = getComputedStyle(label);
-    const x = (bounds.left - mapBounds.left) * scale;
-    const y = stripHeight + (bounds.top - mapBounds.top) * scale;
-    const width = bounds.width * scale;
-    const height = bounds.height * scale;
-    ctx.fillStyle = style.backgroundColor;
-    ctx.strokeStyle = style.borderTopColor;
-    ctx.lineWidth = Number.parseFloat(style.borderTopWidth) * scale;
-    ctx.beginPath();
-    ctx.roundRect(x, y, width, height, Number.parseFloat(style.borderTopLeftRadius) * scale);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-    ctx.fillStyle = style.color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label.textContent ?? '',
-      x + (Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft)) * scale,
-      y + height / 2);
+    if (style.visibility === 'visible') {
+      const bounds = label.getBoundingClientRect();
+      const x = (bounds.left - mapBounds.left) * scale;
+      const y = stripHeight + (bounds.top - mapBounds.top) * scale;
+      const width = bounds.width * scale;
+      const height = bounds.height * scale;
+      ctx.fillStyle = style.backgroundColor;
+      ctx.strokeStyle = style.borderTopColor;
+      ctx.lineWidth = Number.parseFloat(style.borderTopWidth) * scale;
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, Number.parseFloat(style.borderTopLeftRadius) * scale);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
+      ctx.fillStyle = style.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label.textContent ?? '',
+        x + (Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft)) * scale,
+        y + height / 2);
+    }
 
     const dotBounds = dot.getBoundingClientRect();
     const dotStyle = getComputedStyle(dot);

@@ -2,21 +2,28 @@ import { element } from './dom';
 import { mapFractionAtLongitude } from './solar';
 import type { TimezoneCity } from './world-clock';
 
-interface MajorCity extends TimezoneCity {
-  compact: boolean;
-}
-
-const majorCities: MajorCity[] = [
-  { city: 'New York', latitude: 40.714167, longitude: -74.006389, timeZone: 'America/New_York', compact: false },
-  { city: 'São Paulo', latitude: -23.533333, longitude: -46.616667, timeZone: 'America/Sao_Paulo', compact: false },
-  { city: 'London', latitude: 51.508333, longitude: -0.125278, timeZone: 'Europe/London', compact: false },
-  { city: 'Cairo', latitude: 30.05, longitude: 31.25, timeZone: 'Africa/Cairo', compact: false },
-  { city: 'Mumbai', latitude: 19.076, longitude: 72.8777, timeZone: 'Asia/Kolkata', compact: true },
-  { city: 'Bangkok', latitude: 13.75, longitude: 100.516667, timeZone: 'Asia/Bangkok', compact: false },
-  { city: 'Tokyo', latitude: 35.654444, longitude: 139.744722, timeZone: 'Asia/Tokyo', compact: false },
-  { city: 'Sydney', latitude: -33.866667, longitude: 151.216667, timeZone: 'Australia/Sydney', compact: false },
-  { city: 'Cape Town', latitude: -33.9249, longitude: 18.4241, timeZone: 'Africa/Johannesburg', compact: true },
+const majorCities: TimezoneCity[] = [
+  { city: 'New York', latitude: 40.714167, longitude: -74.006389, timeZone: 'America/New_York' },
+  { city: 'São Paulo', latitude: -23.533333, longitude: -46.616667, timeZone: 'America/Sao_Paulo' },
+  { city: 'London', latitude: 51.508333, longitude: -0.125278, timeZone: 'Europe/London' },
+  { city: 'Cairo', latitude: 30.05, longitude: 31.25, timeZone: 'Africa/Cairo' },
+  { city: 'Mumbai', latitude: 19.076, longitude: 72.8777, timeZone: 'Asia/Kolkata' },
+  { city: 'Bangkok', latitude: 13.75, longitude: 100.516667, timeZone: 'Asia/Bangkok' },
+  { city: 'Tokyo', latitude: 35.654444, longitude: 139.744722, timeZone: 'Asia/Tokyo' },
+  { city: 'Sydney', latitude: -33.866667, longitude: 151.216667, timeZone: 'Australia/Sydney' },
+  { city: 'Cape Town', latitude: -33.9249, longitude: 18.4241, timeZone: 'Africa/Johannesburg' },
+  { city: 'Los Angeles', latitude: 34.052222, longitude: -118.242778, timeZone: 'America/Los_Angeles' },
+  { city: 'Seattle', latitude: 47.6062, longitude: -122.3321, timeZone: 'America/Los_Angeles' },
+  { city: 'Miami', latitude: 25.7617, longitude: -80.1918, timeZone: 'America/New_York' },
+  { city: 'Hong Kong', latitude: 22.283333, longitude: 114.15, timeZone: 'Asia/Hong_Kong' },
+  { city: 'Dubai', latitude: 25.3, longitude: 55.3, timeZone: 'Asia/Dubai' },
+  { city: 'Casablanca', latitude: 33.65, longitude: -7.583333, timeZone: 'Africa/Casablanca' },
 ];
+
+function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
+  return a.left < b.right + gap && a.right + gap > b.left
+    && a.top < b.bottom + gap && a.bottom + gap > b.top;
+}
 
 export function initCityLayer(
   map: HTMLElement,
@@ -37,7 +44,6 @@ export function initCityLayer(
     marker.title = `Show local time in ${city.city}`;
     marker.setAttribute('aria-label', `Local time in ${city.city}`);
     marker.setAttribute('aria-controls', 'city-tooltip');
-    if (city.compact) marker.dataset.compact = 'true';
     const display = () => {
       const mapBounds = map.getBoundingClientRect();
       const markerBounds = marker.getBoundingClientRect();
@@ -57,18 +63,47 @@ export function initCityLayer(
   });
   overlay.hidden = true;
 
+  function layoutLabels() {
+    if (overlay.hidden) return;
+    const mapBounds = map.getBoundingClientRect();
+    const occupied = markers.map(({ dot }) => dot.getBoundingClientRect());
+    const gap = 2;
+    const fits = (box: DOMRect) => box.left >= mapBounds.left + gap && box.right <= mapBounds.right - gap
+      && box.top >= mapBounds.top + gap && box.bottom <= mapBounds.bottom - gap
+      && !occupied.some((other) => overlaps(box, other, gap));
+    const placements = markers.map(({ marker, label }) => {
+      const anchor = marker.getBoundingClientRect();
+      const { width, height } = label.getBoundingClientRect();
+      const top = anchor.top + (anchor.height - height) / 2;
+      return {
+        marker,
+        left: new DOMRect(anchor.left - width, top, width, height),
+        right: new DOMRect(anchor.right, top, width, height),
+      };
+    });
+    for (const { marker, left, right } of placements) {
+      const placed = fits(right) ? right : fits(left) ? left : undefined;
+      marker.classList.toggle('label-left', placed === left);
+      marker.classList.toggle('dot-only', placed === undefined);
+      if (placed) occupied.push(placed);
+    }
+  }
+
+  new ResizeObserver(layoutLabels).observe(map);
+
   function reposition(centerLongitude: number) {
     for (const { marker, city } of markers) {
       const fraction = mapFractionAtLongitude(city.longitude, centerLongitude);
       marker.style.left = `${fraction * 100}%`;
       marker.style.top = `${(90 - city.latitude) / 180 * 100}%`;
-      marker.classList.toggle('label-left', fraction > 0.75);
     }
+    layoutLabels();
   }
 
   return {
     setEnabled(enabled: boolean) {
       overlay.hidden = !enabled;
+      if (enabled) layoutLabels();
     },
     updateCenterLongitude(longitude: number) {
       reposition(longitude);

@@ -43,6 +43,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .city-dot { width: 6px; height: 6px; border: 1px solid #080e18; border-radius: 50%; background: #e5ce96; }
 .city-label { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); padding: 2px 4px; border: 1px solid #ffffff50; border-radius: 4px; background: #080e18c9; color: #f0eee8; font-size: clamp(8px, .72vw, 10px); line-height: 1.2; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .city-marker.label-left .city-label { left: auto; right: 100%; }
+.city-marker.dot-only .city-label { visibility: hidden; }
 .city-marker:is(:hover, :focus-visible) .city-label { background: #162d3cf2; }
 #city-tooltip { position: absolute; z-index: 4; width: min(240px, calc(100% - 16px)); padding: 12px; border: 1px solid #555a63; border-radius: 6px; color: #e9ebed; background: #090c12ed; box-shadow: 0 8px 24px #0009; pointer-events: none; }
 #city-tooltip time, #city-tooltip strong, #city-tooltip span { display: block; }
@@ -103,7 +104,6 @@ body.idle .chrome { display: none; }
 @media (max-width: 760px) {
   nav { justify-content: flex-start; } nav button { padding: 9px; } nav kbd { display: none; }
   .caption { font-size: 8px; } .panel { --panel-bottom: 18px; right: 16px; }
-  .city-marker[data-compact="true"] { display: none; }
   .map-clock-overlay { padding: 15px 7px 5px; }
   #utc-time { font-size: 9px; }
   #local-date { font-size: 10px; }

@@ -17,6 +17,20 @@ const localFormat = new Intl.DateTimeFormat(undefined, {
 const localDateFormat = new Intl.DateTimeFormat(undefined, {
   timeZone: localZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
 });
+
+function cityFormats(timeZone: string) {
+  return {
+    time: new Intl.DateTimeFormat(undefined, {
+      timeZone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true,
+    }),
+    date: new Intl.DateTimeFormat(undefined, {
+      timeZone, weekday: 'short', month: 'short', day: 'numeric',
+    }),
+    zone: new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'long' }),
+    offset: new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'longOffset' }),
+  };
+}
+
 function nearestCity(latitude: number, longitude: number): TimezoneCity {
   const radians = Math.PI / 180;
   let closest = cities[0];
@@ -54,27 +68,33 @@ export function initWorldClock(map: HTMLElement) {
   element('hour-ticks').replaceChildren(...ticks);
   let lastSecond = NaN;
 
-  let date = new Date();
-  let sun = solarPosition(date);
+  let currentTime = new Date();
+  let sun = solarPosition(currentTime);
+  let activeCity: { city: TimezoneCity; formats: ReturnType<typeof cityFormats> } | undefined;
+  const refreshTooltip = () => {
+    if (!activeCity) return;
+    const { city, formats } = activeCity;
+    cityTime.dateTime = currentTime.toISOString();
+    cityDate.dateTime = cityTime.dateTime;
+    cityTime.textContent = formats.time.format(currentTime);
+    cityDate.textContent = formats.date.format(currentTime);
+    cityZone.textContent = formats.zone.formatToParts(currentTime)
+      .find((part) => part.type === 'timeZoneName')?.value ?? city.timeZone;
+    const offset = formats.offset.formatToParts(currentTime)
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
+    cityOffset.textContent = `${offset.replace(/^GMT/u, 'UTC')} · ${city.timeZone}`;
+  };
+  const hideTooltip = () => {
+    tooltip.hidden = true;
+    activeCity = undefined;
+  };
   const displayCity = (city: TimezoneCity, x: number, y: number) => {
     const bounds = map.getBoundingClientRect();
-    const timezone = city.timeZone;
-    const cityClock = new Intl.DateTimeFormat(undefined, {
-      timeZone: timezone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true,
-    });
-    const cityDateFormat = new Intl.DateTimeFormat(undefined, {
-      timeZone: timezone, weekday: 'short', month: 'short', day: 'numeric',
-    });
-    cityTime.dateTime = date.toISOString();
-    cityDate.dateTime = date.toISOString();
-    cityTime.textContent = cityClock.format(date);
-    cityDate.textContent = cityDateFormat.format(date);
-    cityZone.textContent = new Intl.DateTimeFormat(undefined, { timeZone: timezone, timeZoneName: 'long' })
-      .formatToParts(date).find((part) => part.type === 'timeZoneName')?.value ?? timezone;
-    cityName.textContent = city.city;
-    const offset = new Intl.DateTimeFormat(undefined, { timeZone: timezone, timeZoneName: 'longOffset' })
-      .formatToParts(date).find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
-    cityOffset.textContent = `${offset.replace(/^GMT/u, 'UTC')} · ${timezone}`;
+    if (activeCity?.city !== city) {
+      activeCity = { city, formats: cityFormats(city.timeZone) };
+      cityName.textContent = city.city;
+      refreshTooltip();
+    }
     tooltip.hidden = false;
     tooltip.style.left = `${Math.max(8, Math.min(bounds.width - tooltip.offsetWidth - 8, x + 12))}px`;
     tooltip.style.top = `${Math.max(8, Math.min(bounds.height - tooltip.offsetHeight - 8, y + 12))}px`;
@@ -96,26 +116,26 @@ export function initWorldClock(map: HTMLElement) {
       && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });
   map.addEventListener('pointerleave', (event) => {
-    if (event.pointerType !== 'touch') tooltip.hidden = true;
+    if (event.pointerType !== 'touch') hideTooltip();
   });
   document.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch' && !map.contains(event.target as Node)) tooltip.hidden = true;
+    if (event.pointerType === 'touch' && !map.contains(event.target as Node)) hideTooltip();
   });
 
   return {
-    showCity(city: TimezoneCity, x: number, y: number) {
-      displayCity(city, x, y);
-    },
+    showCity: displayCity,
+    hideTooltip,
     update(date: Date) {
       const second = Math.floor(date.getTime() / 1000);
       if (second === lastSecond) return;
       lastSecond = second;
-      date = new Date(date);
+      currentTime = date;
       sun = solarPosition(date);
       localTime.textContent = localFormat.format(date);
       utcTime.textContent = `${date.toISOString().slice(11, 19)} UTC`;
       localDate.dateTime = date.toISOString();
       localDate.textContent = localDateFormat.format(date);
+      refreshTooltip();
       ticks.forEach((tick, index) => {
         const fraction = (index + 0.5) / ticks.length;
         const longitude = longitudeAtMapFraction(fraction, 0);
