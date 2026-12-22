@@ -62,6 +62,28 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('the local time, UTC time, and date share one row and size', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#utc-time')).toContainText('UTC');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [local, utc, date] = await page.locator('#map-clock-overlay time').evaluateAll((times) =>
+      times.map((time) => {
+        const { left, right, top } = time.getBoundingClientRect();
+        const { color, fontSize } = getComputedStyle(time);
+        return { left, right, top, color, fontSize };
+      }));
+    expect(utc.top).toBe(local.top);
+    expect(date.top).toBe(local.top);
+    expect(utc.fontSize).toBe(date.fontSize);
+    expect(local.fontSize).toBe(date.fontSize);
+    expect(utc.color).not.toBe(local.color);
+    expect(local.right).toBeLessThan(utc.left);
+    expect(utc.right).toBeLessThan(date.left);
+    await expect(page.locator('#local-date')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('the map renders no Sun or Moon overhead-position marker', async ({ page }) => {
   await page.addInitScript(() => {
     const originalArc = CanvasRenderingContext2D.prototype.arc;
