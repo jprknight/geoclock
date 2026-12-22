@@ -39,6 +39,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Timbuktu', latitude: 16.77583, longitude: -3.00944, timeZone: 'Africa/Bamako' },
   { city: 'Montréal', latitude: 45.5017, longitude: -73.5673, timeZone: 'America/Toronto' },
   { city: 'Honolulu', latitude: 21.306944, longitude: -157.858333, timeZone: 'Pacific/Honolulu' },
+  { city: 'Easter Island', latitude: -27.15, longitude: -109.433333, timeZone: 'Pacific/Easter' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
