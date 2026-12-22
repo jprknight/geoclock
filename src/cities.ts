@@ -36,6 +36,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Nuuk', latitude: 64.183333, longitude: -51.733333, timeZone: 'America/Nuuk' },
   { city: 'Reykjavík', latitude: 64.15, longitude: -21.85, timeZone: 'Atlantic/Reykjavik' },
   { city: 'Kolkata', latitude: 22.533333, longitude: 88.366667, timeZone: 'Asia/Kolkata' },
+  { city: 'Timbuktu', latitude: 16.77583, longitude: -3.00944, timeZone: 'Africa/Bamako' },
 ];
 
 function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
