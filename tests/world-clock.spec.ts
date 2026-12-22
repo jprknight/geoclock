@@ -84,6 +84,9 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await expectReadableCityLabels(page);
   await expect(page.locator('#city-markers .city-marker')).toHaveCount(46);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
+  const riyadh = page.getByRole('button', { name: 'Local time in Riyadh', exact: true });
+  await expect(riyadh).toHaveClass(/\blabel-left\b/);
+  await expect(riyadh.getByText('Riyadh', { exact: true })).toBeVisible();
   for (const city of ['Los Angeles', 'Seattle', 'Miami', 'Hong Kong', 'Dubai', 'Casablanca',
     'Buenos Aires', 'Santiago', 'Lima', 'Bogotá', 'Lagos', 'Nairobi', 'Perth', 'Auckland', 'Singapore', 'Shanghai',
     'Cape Town',

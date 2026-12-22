@@ -102,18 +102,19 @@ export function initCityLayer(
     const fits = (box: DOMRect) => box.left >= mapBounds.left + gap && box.right <= mapBounds.right - gap
       && box.top >= mapBounds.top + gap && box.bottom <= mapBounds.bottom - gap
       && !occupied.some((other) => overlaps(box, other, gap));
-    const placements = markers.map(({ marker, label }) => {
+    const placements = markers.map(({ marker, label, city }) => {
       const anchor = marker.getBoundingClientRect();
       const { width, height } = label.getBoundingClientRect();
       const top = anchor.top + (anchor.height - height) / 2;
       return {
         marker,
+        preferLeft: city.city === 'Riyadh',
         left: new DOMRect(anchor.left - width, top, width, height),
         right: new DOMRect(anchor.right, top, width, height),
       };
-    });
-    for (const { marker, left, right } of placements) {
-      const placed = fits(right) ? right : fits(left) ? left : undefined;
+    }).sort((a, b) => Number(b.preferLeft) - Number(a.preferLeft));
+    for (const { marker, preferLeft, left, right } of placements) {
+      const placed = (preferLeft ? [left, right] : [right, left]).find(fits);
       marker.classList.toggle('label-left', placed === left);
       marker.classList.toggle('dot-only', placed === undefined);
       if (placed) occupied.push(placed);
