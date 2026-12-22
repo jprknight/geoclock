@@ -11,12 +11,13 @@ A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere cen
 - Hover or tap the map for local civil time, DST, and date at the nearest IANA reference location.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
+- Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Optional, off-by-default dots for 15 major cities, with names where they fit and ticking local time on hover or tap.
 - Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, time scale, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
-- Offline operation after the offline-ready indicator appears, including all twelve seasonal textures and night lights.
+- Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
 
 The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward under fixed 15-degree meridians to keep the subsolar longitude centered. The 24-hour scale is approximate local solar time, not an official time-zone map. City hover uses the closest principal IANA time-zone reference location, which can differ from the actual civil-time boundary at the pointer; its displayed city and zone are reference estimates. The framed display fills the largest 2:1 rectangle that fits without cropping or stretching, and polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
@@ -28,6 +29,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Sunlight and day/night boundary | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
+| Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
 
 Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
@@ -81,5 +83,6 @@ Bundled imagery is resized NASA material, separate from the application source. 
 
 - **Blue Marble Next Generation, with topography:** NASA Earth Observatory, monthly 2004 composites. [Source and full-resolution downloads](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/). Bundled filenames `public/textures/01.jpg` through `12.jpg`.
 - **Black Marble 2016:** NASA Earth Observatory, Suomi NPP VIIRS imagery. [Source and downloads](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Bundled filename `public/textures/night.jpg`.
+- **Ocean-floor relief:** NOAA NCEI [ETOPO 2022 global relief model](https://www.ncei.noaa.gov/products/etopo-global-relief-model), sampled at 0.25-degree intervals. Bundled filename `public/textures/ocean-relief.png`; regenerate with `node scripts/build-ocean-relief.mjs`.
 - **IANA time-zone reference locations:** public-domain `zone1970.tab`; bundled in `src/timezone-cities.json`.
 - Exact resized download URLs are recorded in `scripts/download-textures.mjs`.

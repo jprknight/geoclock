@@ -6,13 +6,14 @@ import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
 import { initWorldClock } from './world-clock';
 
-interface Settings { lights: boolean; brightness: number; autoHide: boolean }
-const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true };
+interface Settings { lights: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean }
+const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true, oceanRelief: true };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
+const oceanRelief = element<HTMLInputElement>('ocean-relief');
 const about = element('about');
 const stormPanel = element('storm-panel');
 const worldClock = initWorldClock(element('map-stage'));
@@ -49,10 +50,16 @@ try {
       || !('lights' in stored) || typeof stored.lights !== 'boolean'
       || !('autoHide' in stored) || typeof stored.autoHide !== 'boolean'
       || !('brightness' in stored) || typeof stored.brightness !== 'number'
+      || ('oceanRelief' in stored && typeof stored.oceanRelief !== 'boolean')
       || stored.brightness < 0.02 || stored.brightness > 0.3) {
       throw new Error('Invalid saved settings');
     }
-    settings = { lights: stored.lights, autoHide: stored.autoHide, brightness: stored.brightness };
+    settings = {
+      lights: stored.lights,
+      autoHide: stored.autoHide,
+      brightness: stored.brightness,
+      oceanRelief: 'oceanRelief' in stored ? stored.oceanRelief === true : defaults.oceanRelief,
+    };
   }
 } catch (cause) {
   console.warn('Saved settings could not be restored.', cause);
@@ -86,7 +93,7 @@ async function draw() {
   pendingDraws++;
   const date = new Date(displayed);
   try {
-    if (await renderer.draw(date, settings.lights, settings.brightness)) {
+    if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedDate = date;
       cities.updateCenterLongitude(solarPosition(date).longitude);
       element('loading').hidden = true;
@@ -128,6 +135,7 @@ function updateSettingsUI() {
   brightness.value = String(settings.brightness);
   element('brightness-value').textContent = `${Math.round(settings.brightness * 100)}%`;
   autoHide.checked = settings.autoHide;
+  oceanRelief.checked = settings.oceanRelief;
 }
 
 function drawTextElement(
@@ -160,6 +168,11 @@ function drawTextElement(
 element('lights-toggle').onclick = () => {
   settings.lights = !settings.lights;
   updateSettingsUI();
+  saveSettings();
+  void draw();
+};
+oceanRelief.onchange = () => {
+  settings.oceanRelief = oceanRelief.checked;
   saveSettings();
   void draw();
 };
@@ -203,6 +216,7 @@ element('screenshot').onclick = () => {
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
+    ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),
     ...(markers.length ? ['Storm markers: NASA EONET reported positions, not storm footprints or forecasts.'] : []),
     ...(cityMarkers.length ? ["City clocks use each city's IANA time zone."] : []),
   ];

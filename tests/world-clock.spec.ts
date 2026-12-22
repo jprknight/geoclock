@@ -158,6 +158,30 @@ test('city popups open with the current time and keep ticking across midnight', 
   await expect(tooltip).toContainText('Sat, Jan 3');
 });
 
+test('experimental ocean relief can be compared with the original colors and remembered', async ({ page }) => {
+  const instant = new Date('2026-03-20T12:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.getByRole('button', { name: 'About' }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Ocean-floor relief (experimental)' });
+  await expect(toggle).toBeChecked();
+
+  const x = Math.floor(mapFractionAtLongitude(0, solarPosition(instant).longitude) * 1440);
+  const readOceanPixel = () => page.locator('#earth').evaluate((canvas, pixelX) => {
+    const context = (canvas as HTMLCanvasElement).getContext('2d');
+    if (!context) throw new Error('Expected the Earth canvas');
+    return Array.from(context.getImageData(pixelX, 360, 1, 1).data);
+  }, x);
+  const reliefColor = await readOceanPixel();
+  await toggle.uncheck();
+  await expect.poll(readOceanPixel).not.toEqual(reliefColor);
+  await page.reload();
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.getByRole('button', { name: 'About' }).click();
+  await expect(toggle).not.toBeChecked();
+});
+
 test('crowded names yield to dots that still open city popups on small screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date('2026-01-02T12:00:00Z'));
