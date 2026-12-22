@@ -108,10 +108,18 @@ export function initWorldClock(map: HTMLElement) {
     displayCity(nearestCity(latitude, longitude), x, y);
   };
   map.addEventListener('pointermove', (event) => {
+    if (event.target instanceof Element && event.target.closest('.chrome')) {
+      hideTooltip();
+      return;
+    }
     if (event.pointerType !== 'touch'
       && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });
   map.addEventListener('pointerdown', (event) => {
+    if (event.target instanceof Element && event.target.closest('.chrome')) {
+      hideTooltip();
+      return;
+    }
     if (event.pointerType === 'touch'
       && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });

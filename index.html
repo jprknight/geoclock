@@ -27,27 +27,27 @@
               <span id="city-name"></span>
               <span id="city-offset"></span>
             </div>
-            <div id="map-clock-overlay" class="map-clock-overlay" aria-label="Current time">
-              <time id="local-time"></time>
-              <time id="utc-time"></time>
-              <time id="local-date"></time>
+            <div class="map-bottom">
+              <output id="location" aria-live="polite"></output>
+              <nav class="chrome" aria-label="Map controls">
+                <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights</button>
+                <button id="storms-toggle" aria-pressed="true" aria-controls="storm-markers storm-footer">Storms</button>
+                <button id="cities-toggle" aria-pressed="true" aria-controls="city-markers">Cities</button>
+                <button id="screenshot" title="Save map image (S)">Save image</button>
+                <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
+                <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
+              </nav>
+              <div id="map-clock-overlay" class="map-clock-overlay" aria-label="Current time">
+                <time id="local-time"></time>
+                <time id="utc-time"></time>
+                <time id="local-date"></time>
+              </div>
             </div>
             <p id="loading" role="status">Bringing Earth into view...</p>
-            <output id="location" aria-live="polite"></output>
           </div>
         </div>
       </div>
       <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>
-      <footer class="chrome">
-        <nav aria-label="Map controls">
-          <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights</button>
-          <button id="storms-toggle" aria-pressed="true" aria-controls="storm-markers storm-footer">Storms</button>
-          <button id="cities-toggle" aria-pressed="true" aria-controls="city-markers">Cities</button>
-          <button id="screenshot" title="Save map image (S)">Save image</button>
-          <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
-          <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
-        </nav>
-      </footer>
       <section id="storm-panel" class="panel" aria-labelledby="storm-heading" hidden>
         <div class="panel-heading"><h2 id="storm-heading">Tropical cyclone reports</h2><button id="storm-close" aria-label="Close storm reports">Close</button></div>
         <p id="storm-panel-status"></p>

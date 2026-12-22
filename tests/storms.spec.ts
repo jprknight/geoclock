@@ -20,7 +20,7 @@ test('storms start enabled and markers open source-attributed details at the rep
   });
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  await expect(page.locator('footer')).not.toContainText('No live weather imagery');
+  await expect(page.getByRole('navigation', { name: 'Map controls' })).not.toContainText('No live weather imagery');
   const toggle = page.getByRole('button', { name: 'Storms', exact: true });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#storm-status')).toContainText('1 named tropical cyclone');

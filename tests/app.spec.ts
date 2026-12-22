@@ -19,7 +19,8 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('#connection')).toBeHidden();
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();
-  await expect(page.locator('footer')).toHaveText('Lights Storms Cities Save image Fullscreen About');
+  await expect(page.getByRole('navigation', { name: 'Map controls' }))
+    .toHaveText('Lights Storms Cities Save image Fullscreen About');
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
   await expect(page.locator('#utc-time')).toContainText('UTC');
@@ -43,6 +44,9 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.keyboard.press('Escape');
   await page.locator('#earth').click({ position: { x: 100, y: 100 } });
   await expect(page.locator('#location')).toContainText('Sun altitude');
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.getByRole('button', { name: 'Save image', exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toBeHidden();
   const mapSize = await page.locator('#earth').evaluate((map) => ({ width: map.width, height: map.height }));
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save image', exact: true }).click();
@@ -128,7 +132,7 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await expect(page.locator('#solar-summary')).toHaveCount(0);
 });
 
-test('the complete 2:1 map uses the available space without covering the controls', async ({ page }) => {
+test('the complete 2:1 map fills the available space with controls centered above the clock', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   for (const { minMapWidth, ...viewport } of [
@@ -143,12 +147,13 @@ test('the complete 2:1 map uses the available space without covering the control
   ]) {
     await test.step(`${viewport.width} x ${viewport.height}`, async () => {
       await page.setViewportSize(viewport);
-      const [map, frame, controls] = await Promise.all([
+      const [map, frame, controls, clock] = await Promise.all([
         page.locator('#earth').boundingBox(),
         page.locator('.clock-case').boundingBox(),
         page.locator('.chrome').boundingBox(),
+        page.locator('#map-clock-overlay').boundingBox(),
       ]);
-      if (!map || !frame || !controls) throw new Error('Expected the map, frame, and controls to be visible');
+      if (!map || !frame || !controls || !clock) throw new Error('Expected the map and its overlays to be visible');
       await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeAttached();
       await expect(page.locator('.clock-face, .minute-dial')).toHaveCount(0);
       expect(map.width).toBeGreaterThanOrEqual(minMapWidth);
@@ -156,10 +161,15 @@ test('the complete 2:1 map uses the available space without covering the control
       expect(frame.x).toBeGreaterThanOrEqual(0);
       expect(frame.x + frame.width).toBeLessThanOrEqual(viewport.width);
       expect(frame.y).toBeGreaterThanOrEqual(0);
-      expect(frame.y + frame.height).toBeLessThanOrEqual(controls.y);
-      expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height);
-      expect(controls.height).toBeLessThanOrEqual(viewport.width < 350 ? 58 : 30);
-      expect(Math.min(viewport.width - frame.width, controls.y - frame.height)).toBeLessThan(1);
+      expect(frame.y + frame.height).toBeLessThanOrEqual(viewport.height);
+      expect(controls.x).toBeGreaterThanOrEqual(map.x);
+      expect(controls.x + controls.width).toBeLessThanOrEqual(map.x + map.width);
+      expect(controls.x + controls.width / 2).toBeCloseTo(map.x + map.width / 2, 0);
+      expect(controls.y).toBeGreaterThan(map.y + map.height / 2);
+      expect(controls.y + controls.height).toBeCloseTo(clock.y, 0);
+      expect(clock.y + clock.height).toBeCloseTo(map.y + map.height, 0);
+      expect(controls.height).toBeLessThanOrEqual(30);
+      expect(Math.min(viewport.width - frame.width, viewport.height - frame.height)).toBeLessThan(1);
     });
   }
 
@@ -168,14 +178,8 @@ test('the complete 2:1 map uses the available space without covering the control
   if (!visibleMap) throw new Error('Expected the map to be visible before hiding controls');
   await page.evaluate(() => document.body.classList.add('idle'));
   await expect(page.locator('.chrome')).toBeHidden();
-  const expandedMap = await page.locator('#earth').boundingBox();
-  if (!expandedMap) throw new Error('Expected the map to remain visible when controls are hidden');
-  expect(expandedMap.width).toBeGreaterThan(visibleMap.width);
-  expect(expandedMap.height).toBeCloseTo(expandedMap.width / 2, 0);
+  expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
   await page.mouse.move(30, 30);
   await expect(page.locator('.chrome')).toBeVisible();
-  const restoredMap = await page.locator('#earth').boundingBox();
-  if (!restoredMap) throw new Error('Expected the map to remain visible when controls return');
-  expect(restoredMap.width).toBeCloseTo(visibleMap.width, 0);
-  expect(restoredMap.height).toBeCloseTo(restoredMap.width / 2, 0);
+  expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
 });
