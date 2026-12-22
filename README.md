@@ -12,7 +12,7 @@ A fullscreen, Geochron-inspired world clock that keeps the daylit hemisphere cen
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
-- Dots for 30 major cities, on by default, with names where they fit and ticking local time on hover or tap.
+- Dots for 29 major cities, on by default, with names where they fit and ticking local time on hover or tap.
 - Named tropical cyclone markers, on by default, with reported positions, UTC timestamps, and source links.
 - Compact controls with connection status, data credits, and storm-report status inside About.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, time scale, map overlays, and source attribution.
