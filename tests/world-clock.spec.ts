@@ -96,6 +96,37 @@ test('geographic boundaries distinguish neighboring civil zones and show the dat
     return count;
   });
   expect(orange).toBeGreaterThan(300);
+  const counts = await page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement, center) => {
+    const context = canvas.getContext('2d')!;
+    const count = (latitude: number, longitude: number) => {
+      const offset = ((longitude - center + 540) % 360 + 360) % 360 - 180;
+      const x = Math.round((offset + 180) / 360 * canvas.width);
+      const y = Math.round((90 - latitude) / 180 * canvas.height);
+      const pixels = context.getImageData(x - 3, y - 3, 7, 7).data;
+      let visible = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) visible++;
+      return visible;
+    };
+    return {
+      arizona: count(32.5, -109.125),
+      franceGermany: count(48.5, 7.875),
+      atlantic: count(35, -30),
+    };
+  }, solarPosition(instant).longitude);
+  expect(counts.arizona).toBeGreaterThan(0);
+  expect(counts.franceGermany).toBe(0);
+  expect(counts.atlantic).toBe(0);
+  const winter = new Date('2026-01-02T15:00:00Z');
+  await page.clock.setFixedTime(winter);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement, center) => {
+    const longitude = -109.125;
+    const offset = ((longitude - center + 540) % 360 + 360) % 360 - 180;
+    const x = Math.round((offset + 180) / 360 * canvas.width);
+    const y = Math.round((90 - 32.5) / 180 * canvas.height);
+    const pixels = canvas.getContext('2d')!.getImageData(x - 3, y - 3, 7, 7).data;
+    return pixels.some((value, i) => i % 4 === 3 && value > 0);
+  }, solarPosition(winter).longitude)).toBe(true);
 });
 
 test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {

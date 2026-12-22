@@ -109,7 +109,7 @@ async function draw() {
     if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedDate = date;
       const centerLongitude = solarPosition(date).longitude;
-      timezones?.draw(centerLongitude);
+      timezones?.draw(centerLongitude, date);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
       iss.update(displayed, centerLongitude);
@@ -232,7 +232,7 @@ element('screenshot').onclick = () => {
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
-    'Time zones: Timezone Boundary Builder / OpenStreetMap contributors (ODbL). Date Line: Natural Earth.',
+    'Time zones: Timezone Boundary Builder / OpenStreetMap contributors (ODbL). Land and Date Line: Natural Earth.',
     ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
       ? ['ISS estimated ground track: CelesTrak orbital elements / satellite.js.'] : []),
     ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),

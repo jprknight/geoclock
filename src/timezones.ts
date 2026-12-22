@@ -21,30 +21,69 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
   const source = raster.getContext('2d', { willReadFrequently: true });
   const overlay = canvas.getContext('2d');
   if (!source || !overlay) throw new Error('A canvas is unavailable for time-zone boundaries.');
+  const rasterContext = source;
   source.drawImage(image, 0, 0);
   image.close();
   const data = source.getImageData(0, 0, WIDTH, HEIGHT).data;
-  const lines = source.createImageData(WIDTH / 2, HEIGHT / 2);
+  const firstZones: number[] = [];
+  const secondZones: number[] = [];
+  const outputPixels: number[] = [];
+  const addEdge = (first: number, second: number, output: number) => {
+    if (!data[first + 2] || !data[second + 2]) return;
+    const a = data[first] * 256 + data[first + 1];
+    const b = data[second] * 256 + data[second + 1];
+    if (!a || !b || a === b) return;
+    firstZones.push(a);
+    secondZones.push(b);
+    outputPixels.push(output);
+  };
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = (y * WIDTH + x) * 4;
       const right = (y * WIDTH + (x + 1) % WIDTH) * 4;
       const below = (Math.min(y + 1, HEIGHT - 1) * WIDTH + x) * 4;
-      if (data[i] !== data[right] || data[i + 1] !== data[right + 1]
-        || data[i] !== data[below] || data[i + 1] !== data[below + 1]) {
-        const output = (Math.floor(y / 2) * (WIDTH / 2) + Math.floor(x / 2)) * 4;
-        lines.data[output] = 220;
-        lines.data[output + 1] = 225;
-        lines.data[output + 2] = 230;
-        lines.data[output + 3] = 135;
-      }
+      const output = (Math.floor(y / 2) * (WIDTH / 2) + Math.floor(x / 2)) * 4;
+      addEdge(i, right, output);
+      addEdge(i, below, output);
     }
   }
   raster.width = WIDTH / 2;
   raster.height = HEIGHT / 2;
-  source.putImageData(lines, 0, 0);
   canvas.width = 1440;
   canvas.height = 720;
+  let lastDay = NaN;
+
+  function updateLines(date: Date) {
+    const day = Math.floor(date.getTime() / 86_400_000);
+    if (day === lastDay) return;
+    lastDay = day;
+    const start = day * 86_400_000;
+    const signatures = zones.map((zone) => {
+      if (!zone) return '';
+      try {
+        const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
+        const offsets: string[] = [];
+        for (let days = 0; days <= 371; days += 7) {
+          const parts = format.formatToParts(new Date(start + days * 86_400_000));
+          offsets.push(parts.find((part) => part.type === 'timeZoneName')?.value ?? '');
+        }
+        return offsets.join('|');
+      } catch (cause) {
+        console.warn(`Time-zone rules unavailable for ${zone}.`, cause);
+        return `unsupported:${zone}`;
+      }
+    });
+    const lines = rasterContext.createImageData(WIDTH / 2, HEIGHT / 2);
+    for (let i = 0; i < firstZones.length; i++) {
+      if (signatures[firstZones[i]] === signatures[secondZones[i]]) continue;
+      const output = outputPixels[i];
+      lines.data[output] = 220;
+      lines.data[output + 1] = 225;
+      lines.data[output + 2] = 230;
+      lines.data[output + 3] = 135;
+    }
+    rasterContext.putImageData(lines, 0, 0);
+  }
 
   return {
     lookup(latitude: number, longitude: number): string | undefined {
@@ -53,7 +92,8 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       const index = (y * WIDTH + x) * 4;
       return zones[data[index] * 256 + data[index + 1]] || undefined;
     },
-    draw(centerLongitude: number) {
+    draw(centerLongitude: number, date: Date) {
+      updateLines(date);
       const width = canvas.width;
       const height = canvas.height;
       overlay.clearRect(0, 0, width, height);
