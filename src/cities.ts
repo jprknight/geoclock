@@ -18,6 +18,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Miami', latitude: 25.7617, longitude: -80.1918, timeZone: 'America/New_York' },
   { city: 'Hong Kong', latitude: 22.283333, longitude: 114.15, timeZone: 'Asia/Hong_Kong' },
   { city: 'Dubai', latitude: 25.3, longitude: 55.3, timeZone: 'Asia/Dubai' },
+  { city: 'Riyadh', latitude: 24.7136, longitude: 46.6753, timeZone: 'Asia/Riyadh' },
   { city: 'Casablanca', latitude: 33.65, longitude: -7.583333, timeZone: 'Africa/Casablanca' },
   { city: 'Buenos Aires', latitude: -34.6, longitude: -58.45, timeZone: 'America/Argentina/Buenos_Aires' },
   { city: 'Santiago', latitude: -33.45, longitude: -70.666667, timeZone: 'America/Santiago' },
