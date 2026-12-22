@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
+import { mockIss } from './fixtures';
+
+test.beforeEach(async ({ page }) => { await mockIss(page); });
 
 const feed = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms';
 const report = (date: string) => ({
@@ -46,14 +49,12 @@ test('storms start enabled and markers open source-attributed details at the rep
   const markerImage = Buffer.concat(imageChunks).toString('base64');
   const markerPosition = await page.evaluate(({ markerBounds, mapBounds }) => {
     const mapCanvas = document.querySelector<HTMLCanvasElement>('#earth');
-    const strip = document.querySelector<HTMLElement>('#hour-strip');
-    if (!mapCanvas || !strip) throw new Error('Expected the map canvas and time scale to be visible');
+    if (!mapCanvas) throw new Error('Expected the map canvas to be visible');
     const mapRect = mapCanvas.getBoundingClientRect();
     const scale = mapCanvas.width / mapRect.width;
     return {
       x: Math.floor((markerBounds.x + markerBounds.width / 2 - mapBounds.x) * scale),
-      y: Math.round(strip.getBoundingClientRect().height * scale
-        + (markerBounds.y + markerBounds.height / 2 - mapBounds.y) * scale),
+      y: Math.round((markerBounds.y + markerBounds.height / 2 - mapBounds.y) * scale),
     };
   }, { markerBounds: markerBox, mapBounds: map });
   const markerPixel = await page.evaluate(async ({ base64, x, y }) => {

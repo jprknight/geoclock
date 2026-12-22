@@ -1,0 +1,10 @@
+import type { Page } from '@playwright/test';
+
+export const issFeed = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
+export const issElements = `ISS (ZARYA)
+1 25544U 98067A   26356.22095566  .00004199  00000+0  81655-4 0  9998
+2 25544  51.6325  89.4313 0006828 155.0755 205.0565 15.49947863600908`;
+
+export async function mockIss(page: Page) {
+  await page.route(issFeed, (route) => route.fulfill({ contentType: 'text/plain', body: issElements }));
+}

@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarElevation, solarPosition } from '../src/solar';
+import { mockIss } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
+  await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
     (route) => route.fulfill({ json: { events: [] } }));
 });
@@ -28,8 +30,7 @@ test('centers the moving map on the Sun and resolves hovered civil time', async 
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#local-time')).toContainText('10:00:00 AM');
   await expect(page.locator('#utc-time')).toHaveText('15:00:00 UTC');
-  const hours = await page.locator('#hour-ticks span').allTextContents();
-  expect(hours).toEqual(Array.from({ length: 24 }, (_, i) => String(i % 12 || 12)));
+  await expect(page.locator('#hour-strip')).toHaveCount(0);
 
   const map = await page.locator('#map-stage').boundingBox();
   if (!map) throw new Error('Expected the world clock map to be visible');
@@ -45,7 +46,7 @@ test('centers the moving map on the Sun and resolves hovered civil time', async 
   await expect(tooltip).toContainText('12:30:00 AM');
   await expect(tooltip).toContainText('Sat, Jan 3');
   await expect(tooltip).toContainText('Australian Central Standard Time');
-  await expect(tooltip).toContainText('Darwin');
+  await expect(tooltip).toContainText('Approximate time zone');
   await expect(tooltip).toContainText('UTC+09:30');
   await expect(tooltip).toContainText('Australia/Darwin');
 });
@@ -66,6 +67,35 @@ test('map clicks report the geographic longitude beneath the rolled map', async 
   await expect(page.locator('#location')).toContainText(expectedLongitude);
   await expect(page.locator('#location')).toContainText('Daylight');
   await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
+});
+
+test('geographic boundaries distinguish neighboring civil zones and show the date line', async ({ page }) => {
+  const instant = new Date('2026-07-10T17:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.getByRole('button', { name: 'Cities', exact: true }).click();
+  const map = await page.locator('#earth').boundingBox();
+  if (!map) throw new Error('Expected the map');
+  for (const [latitude, longitude, zone, time] of [
+    [34, -112, 'America/Phoenix', '10:00:00 AM'],
+    [34, -106.3, 'America/Denver', '11:00:00 AM'],
+  ] as const) {
+    const x = map.x + mapFractionAtLongitude(longitude, solarPosition(instant).longitude) * map.width;
+    const y = map.y + (90 - latitude) / 180 * map.height;
+    await page.mouse.move(x, y);
+    await expect(page.locator('#city-offset')).toContainText(zone);
+    await expect(page.locator('#city-time')).toHaveText(time);
+  }
+  const orange = await page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement) => {
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 240 && pixels[i + 1] > 120 && pixels[i + 1] < 200 && pixels[i + 2] < 120) count++;
+    }
+    return count;
+  });
+  expect(orange).toBeGreaterThan(300);
 });
 
 test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {
@@ -125,11 +155,10 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   for await (const chunk of imageStream) imageChunks.push(Buffer.from(chunk));
   const dotPixel = await page.evaluate(async ({ base64, xFraction, yFraction }) => {
     const mapCanvas = document.querySelector<HTMLCanvasElement>('#earth');
-    const strip = document.querySelector<HTMLElement>('#hour-strip');
-    if (!mapCanvas || !strip) throw new Error('Expected the map and time scale');
+    if (!mapCanvas) throw new Error('Expected the map');
     const scale = mapCanvas.width / mapCanvas.getBoundingClientRect().width;
     const x = Math.floor(xFraction * mapCanvas.width);
-    const y = Math.round(strip.getBoundingClientRect().height * scale) + Math.floor(yFraction * mapCanvas.height);
+    const y = Math.floor(yFraction * mapCanvas.height);
     const image = new Image();
     image.src = `data:image/png;base64,${base64}`;
     await image.decode();

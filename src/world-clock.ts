@@ -1,6 +1,5 @@
 import { element } from './dom';
-import timezoneCities from './timezone-cities.json';
-import { longitudeAtMapFraction, solarElevation, solarPosition } from './solar';
+import { longitudeAtMapFraction } from './solar';
 
 export interface TimezoneCity {
   latitude: number;
@@ -9,7 +8,6 @@ export interface TimezoneCity {
   city: string;
 }
 
-const cities = timezoneCities as TimezoneCity[];
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const localFormat = new Intl.DateTimeFormat(undefined, {
   timeZone: localZone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short',
@@ -31,26 +29,7 @@ function cityFormats(timeZone: string) {
   };
 }
 
-function nearestCity(latitude: number, longitude: number): TimezoneCity {
-  const radians = Math.PI / 180;
-  let closest = cities[0];
-  let smallest = Infinity;
-  for (const city of cities) {
-    const lat1 = latitude * radians;
-    const lat2 = city.latitude * radians;
-    const deltaLat = lat2 - lat1;
-    let deltaLon = (city.longitude - longitude) * radians;
-    deltaLon = Math.atan2(Math.sin(deltaLon), Math.cos(deltaLon));
-    const a = Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
-    if (a < smallest) {
-      smallest = a;
-      closest = city;
-    }
-  }
-  return closest;
-}
-
-export function initWorldClock(map: HTMLElement) {
+export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, longitude: number) => string | undefined) {
   const localTime = element('local-time');
   const utcTime = element('utc-time');
   const localDate = element<HTMLTimeElement>('local-date');
@@ -60,16 +39,10 @@ export function initWorldClock(map: HTMLElement) {
   const cityZone = element('city-zone');
   const cityName = element('city-name');
   const cityOffset = element('city-offset');
-  const ticks = Array.from({ length: 24 }, (_, hour) => {
-    const tick = document.createElement('span');
-    tick.className = hour % 6 === 0 ? 'major' : '';
-    return tick;
-  });
-  element('hour-ticks').replaceChildren(...ticks);
   let lastSecond = NaN;
 
   let currentTime = new Date();
-  let sun = solarPosition(currentTime);
+  let centerLongitude = 0;
   let activeCity: { city: TimezoneCity; formats: ReturnType<typeof cityFormats> } | undefined;
   const refreshTooltip = () => {
     if (!activeCity) return;
@@ -90,7 +63,7 @@ export function initWorldClock(map: HTMLElement) {
   };
   const displayCity = (city: TimezoneCity, x: number, y: number) => {
     const bounds = map.getBoundingClientRect();
-    if (activeCity?.city !== city) {
+    if (activeCity?.city.city !== city.city || activeCity.city.timeZone !== city.timeZone) {
       activeCity = { city, formats: cityFormats(city.timeZone) };
       cityName.textContent = city.city;
       refreshTooltip();
@@ -104,8 +77,36 @@ export function initWorldClock(map: HTMLElement) {
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
     const latitude = 90 - y / bounds.height * 180;
-    const longitude = longitudeAtMapFraction(x / bounds.width, sun.longitude);
-    displayCity(nearestCity(latitude, longitude), x, y);
+    const longitude = longitudeAtMapFraction(x / bounds.width, centerLongitude);
+    const timeZone = lookupZone(latitude, longitude);
+    if (!timeZone) {
+      hideTooltip();
+      cityTime.textContent = '';
+      cityDate.textContent = '';
+      cityZone.textContent = 'Time zone unavailable at this location';
+      cityName.textContent = '';
+      cityOffset.textContent = '';
+      tooltip.hidden = false;
+      tooltip.style.left = `${Math.max(8, Math.min(bounds.width - tooltip.offsetWidth - 8, x + 12))}px`;
+      tooltip.style.top = `${Math.max(8, Math.min(bounds.height - tooltip.offsetHeight - 8, y + 12))}px`;
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat(undefined, { timeZone });
+    } catch (cause) {
+      console.warn('The browser cannot display the selected time zone.', cause);
+      hideTooltip();
+      cityTime.textContent = '';
+      cityDate.textContent = '';
+      cityZone.textContent = 'Time zone unavailable in this browser';
+      cityName.textContent = timeZone;
+      cityOffset.textContent = '';
+      tooltip.hidden = false;
+      tooltip.style.left = `${Math.max(8, Math.min(bounds.width - tooltip.offsetWidth - 8, x + 12))}px`;
+      tooltip.style.top = `${Math.max(8, Math.min(bounds.height - tooltip.offsetHeight - 8, y + 12))}px`;
+      return;
+    }
+    displayCity({ latitude, longitude, timeZone, city: 'Approximate time zone' }, x, y);
   };
   map.addEventListener('pointermove', (event) => {
     if (event.target instanceof Element && event.target.closest('.chrome')) {
@@ -133,25 +134,17 @@ export function initWorldClock(map: HTMLElement) {
   return {
     showCity: displayCity,
     hideTooltip,
+    setCenterLongitude(longitude: number) { centerLongitude = longitude; },
     update(date: Date) {
       const second = Math.floor(date.getTime() / 1000);
       if (second === lastSecond) return;
       lastSecond = second;
       currentTime = date;
-      sun = solarPosition(date);
       localTime.textContent = localFormat.format(date);
       utcTime.textContent = `${date.toISOString().slice(11, 19)} UTC`;
       localDate.dateTime = date.toISOString();
       localDate.textContent = localDateFormat.format(date);
       refreshTooltip();
-      ticks.forEach((tick, index) => {
-        const fraction = (index + 0.5) / ticks.length;
-        const longitude = longitudeAtMapFraction(fraction, 0);
-        const hour = Math.floor((index + 0.5) % 12) || 12;
-        tick.textContent = String(hour);
-        tick.classList.toggle('day', solarElevation(0, longitude, sun) >= 0);
-        tick.classList.toggle('night', solarElevation(0, longitude, sun) < 0);
-      });
     },
   };
 }

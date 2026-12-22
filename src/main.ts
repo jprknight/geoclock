@@ -5,6 +5,8 @@ import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
 import { initWorldClock } from './world-clock';
+import { loadTimezones } from './timezones';
+import { initIssLayer } from './iss';
 
 interface Settings { lights: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean }
 const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true, oceanRelief: true };
@@ -16,7 +18,17 @@ const autoHide = element<HTMLInputElement>('auto-hide');
 const oceanRelief = element<HTMLInputElement>('ocean-relief');
 const about = element('about');
 const stormPanel = element('storm-panel');
-const worldClock = initWorldClock(element('map-stage'));
+let timezones: Awaited<ReturnType<typeof loadTimezones>> | undefined;
+let timezoneReady: Promise<void> | undefined;
+function ensureTimezones() {
+  if (!timezoneReady) {
+    timezoneReady = loadTimezones(element<HTMLCanvasElement>('timezone-boundaries'))
+      .then((loaded) => { timezones = loaded; })
+      .catch((cause: unknown) => { timezoneReady = undefined; throw cause; });
+  }
+  return timezoneReady;
+}
+const worldClock = initWorldClock(element('map-stage'), (latitude, longitude) => timezones?.lookup(latitude, longitude));
 const cities = initCityLayer(element('map-stage'), (city, x, y) => worldClock.showCity(city, x, y));
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -93,9 +105,14 @@ async function draw() {
   pendingDraws++;
   const date = new Date(displayed);
   try {
+    await ensureTimezones();
     if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedDate = date;
-      cities.updateCenterLongitude(solarPosition(date).longitude);
+      const centerLongitude = solarPosition(date).longitude;
+      timezones?.draw(centerLongitude);
+      worldClock.setCenterLongitude(centerLongitude);
+      cities.updateCenterLongitude(centerLongitude);
+      iss.update(displayed, centerLongitude);
       element('loading').hidden = true;
       error.hidden = true;
       lastError = '';
@@ -124,6 +141,7 @@ function panel(open: boolean) {
 }
 
 const storms = initStormLayer(() => panel(false), wake);
+const iss = initIssLayer(notify);
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
@@ -207,15 +225,16 @@ element('screenshot').onclick = () => {
   if (!renderer.ready || !renderedDate) { notify('Wait for the map to finish rendering before saving.'); return; }
   const imageDate = new Date(renderedDate);
   const mapBounds = canvas.getBoundingClientRect();
-  const hourStrip = element('hour-strip');
-  const stripBounds = hourStrip.getBoundingClientRect();
   const scale = canvas.width / mapBounds.width;
-  const stripHeight = Math.round(stripBounds.height * scale);
+  const stripHeight = 0;
   const markers = element('storm-markers').querySelectorAll<HTMLButtonElement>('.storm-marker');
   const cityMarkers = cities.visibleMarkers();
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
+    'Time zones: Timezone Boundary Builder / OpenStreetMap contributors (ODbL). Date Line: Natural Earth.',
+    ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
+      ? ['ISS estimated ground track: CelesTrak orbital elements / satellite.js.'] : []),
     ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),
     ...(markers.length ? ['Storm markers: NASA EONET reported positions, not storm footprints or forecasts.'] : []),
     ...(cityMarkers.length ? ["City clocks use each city's IANA time zone."] : []),
@@ -229,46 +248,10 @@ element('screenshot').onclick = () => {
   if (!ctx) { report('A canvas is unavailable for exporting the image.'); return; }
   ctx.fillStyle = '#080e18';
   ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-  ctx.fillStyle = '#101113';
-  ctx.fillRect(0, 0, exportCanvas.width, stripHeight);
-  for (const tick of element('hour-ticks').children) {
-    if (!(tick instanceof HTMLElement)) continue;
-    const bounds = tick.getBoundingClientRect();
-    const style = getComputedStyle(tick);
-    ctx.fillStyle = style.color;
-    ctx.font = `${style.fontWeight} ${Number.parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(
-      tick.textContent ?? '',
-      (bounds.left - mapBounds.left + bounds.width / 2) * scale,
-      (bounds.top - stripBounds.top + Number.parseFloat(style.paddingTop)) * scale,
-    );
-    const mark = getComputedStyle(tick, '::after');
-    const markHeight = Number.parseFloat(mark.height) * scale;
-    ctx.strokeStyle = mark.borderLeftColor;
-    ctx.lineWidth = Number.parseFloat(mark.borderLeftWidth) * scale;
-    ctx.beginPath();
-    ctx.moveTo((bounds.left - mapBounds.left) * scale, stripHeight - markHeight);
-    ctx.lineTo((bounds.left - mapBounds.left) * scale, stripHeight);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#777a7b';
-  ctx.lineWidth = scale;
-  ctx.beginPath();
-  ctx.moveTo(0, stripHeight - scale / 2);
-  ctx.lineTo(exportCanvas.width, stripHeight - scale / 2);
-  ctx.stroke();
-
   ctx.drawImage(canvas, 0, stripHeight);
-  ctx.strokeStyle = 'rgba(213, 217, 222, 0.33)';
-  ctx.lineWidth = scale;
-  for (let index = 0; index < 24; index++) {
-    const x = index * exportCanvas.width / 24;
-    ctx.beginPath();
-    ctx.moveTo(x, stripHeight);
-    ctx.lineTo(x, stripHeight + canvas.height);
-    ctx.stroke();
+  ctx.drawImage(element<HTMLCanvasElement>('timezone-boundaries'), 0, stripHeight);
+  if (!element<HTMLCanvasElement>('iss-track').hidden) {
+    ctx.drawImage(element<HTMLCanvasElement>('iss-track'), 0, stripHeight);
   }
   ctx.fillStyle = '#080e18';
   ctx.strokeStyle = '#fff1cc';
@@ -439,12 +422,14 @@ updateSettingsUI();
 updateTime();
 cities.setEnabled(true);
 storms.setEnabled(true);
+iss.setEnabled(true);
 wake();
 void draw();
 setInterval(() => {
   if (document.hidden) return;
   const now = performance.now();
   updateTime();
+  if (renderedDate) iss.update(displayed, solarPosition(renderedDate).longitude);
   if (pendingDraws === 0 && now - lastDraw > 10000) {
     lastDraw = now;
     void draw();

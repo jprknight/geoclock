@@ -15,8 +15,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .clock-view { min-width: 0; display: grid; place-items: center; container-type: size; }
 .clock-case {
   --rim: 3px;
-  --hour-strip-height: 23px;
-  --map-height: calc(100cqh - var(--hour-strip-height) - 2 * var(--rim));
+  --map-height: calc(100cqh - 2 * var(--rim));
   width: min(100%, calc(2 * var(--map-height) + 2 * var(--rim)));
   padding: calc(var(--rim) - 1px);
   border: 1px solid #777a7b;
@@ -24,15 +23,10 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
   background: linear-gradient(145deg, #303235, #151618 32%, #08090a);
   box-shadow: 0 8px 24px #0009, inset 0 0 0 1px #ffffff20;
 }
-.hour-strip { position: relative; height: var(--hour-strip-height); color: #d6d5d0; background: #101113; border-bottom: 1px solid #777a7b; overflow: hidden; }
-#hour-ticks { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
-#hour-ticks span { position: relative; display: flex; justify-content: center; align-items: flex-start; padding-top: 2px; color: #c9cbd0; font-size: 10px; font-variant-numeric: tabular-nums; }
-#hour-ticks span::after { position: absolute; content: ""; left: 0; bottom: 0; height: 6px; border-left: 1px solid #747a83a8; }
-#hour-ticks span.major { color: #e6cc83; }
-#hour-ticks span.major::after { height: 10px; border-color: #bba872; }
 #map-stage { position: relative; isolation: isolate; container-type: inline-size; width: 100%; aspect-ratio: 2; overflow: hidden; background: #070b15; }
 #earth { display: block; width: 100%; height: 100%; cursor: crosshair; }
-#map-stage::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background-image: linear-gradient(to right, #d5d9de54 1px, transparent 1px); background-size: calc(100% / 24) 100%; }
+#timezone-boundaries { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #storm-markers { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
 .storm-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; }
 .storm-marker::before { content: ""; width: 10px; height: 10px; border: 1px solid #fff1cc; border-radius: 50%; background: #e8a657; box-shadow: 0 0 0 2px #080e18; }
@@ -100,11 +94,6 @@ body.idle .chrome { display: none; }
 @container (min-width: 860px) {
   .map-clock-overlay { grid-template: "times controls date" minmax(24px, auto) / minmax(0, 1fr) auto minmax(0, 1fr); }
   .chrome { margin-bottom: 0; }
-}
-@media (max-width: 760px), (max-height: 480px) {
-  .clock-case { --hour-strip-height: 19px; }
-  #hour-ticks span { font-size: 9px; }
-  #hour-ticks span.major::after { height: 8px; }
 }
 @media (max-width: 760px) {
   .panel { right: 16px; }

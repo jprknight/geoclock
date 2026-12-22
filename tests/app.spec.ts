@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { mockIss } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
+  await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
     (route) => route.fulfill({ json: { events: [] } }));
 });
@@ -92,7 +94,9 @@ test('the map renders no Sun or Moon overhead-position marker', async ({ page })
   await page.addInitScript(() => {
     const originalArc = CanvasRenderingContext2D.prototype.arc;
     CanvasRenderingContext2D.prototype.arc = function (...args) {
-      document.documentElement.dataset.mapArcCalls = String(Number(document.documentElement.dataset.mapArcCalls ?? 0) + 1);
+      if (this.canvas.id === 'earth') {
+        document.documentElement.dataset.mapArcCalls = String(Number(document.documentElement.dataset.mapArcCalls ?? 0) + 1);
+      }
       return originalArc.apply(this, args);
     };
   });
@@ -130,6 +134,16 @@ test('a failed texture is visible to the user and recovers when connectivity ret
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#solar-summary')).toHaveCount(0);
+});
+
+test('a failed time-zone dataset reports the error and retries when connectivity returns', async ({ page }) => {
+  await page.route('**/textures/timezone-zones.png', (route) => route.abort());
+  await page.goto('./');
+  await expect(page.locator('#error')).toBeVisible();
+  await page.unroute('**/textures/timezone-zones.png');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#error')).toBeHidden();
+  await expect(page.locator('#timezone-boundaries')).toBeVisible();
 });
 
 test('the complete 2:1 map fills available space and centers the controls in the clock row when they fit', async ({ page }) => {
