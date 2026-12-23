@@ -13,6 +13,9 @@ describe('NASA EONET storm reports', () => {
           point('2026-07-10T06:00:00Z', [140, 20]),
           point('2026-07-10T10:00:00Z', [140, 91]),
           point('2026-07-09T23:00:00Z'),
+          point('2026-07-10T01:00:00+02:00', [141, 23]),
+          point('2026-07-08T11:59:59Z'),
+          point('2026-07-08T12:00:00Z', [139, 19]),
           point('2026-07-10T18:00:00Z'),
         ]),
         sources: [
@@ -29,6 +32,11 @@ describe('NASA EONET storm reports', () => {
       storms: [{
         id: 'EONET_1', title: 'Super Typhoon In-fa', longitude: 140, latitude: 20,
         reportedAt: Date.parse('2026-07-10T06:00:00Z'),
+        track: [
+          { longitude: 139, latitude: 19, reportedAt: Date.parse('2026-07-08T12:00:00Z') },
+          { longitude: -60, latitude: 18, reportedAt: Date.parse('2026-07-09T23:00:00Z') },
+          { longitude: 140, latitude: 20, reportedAt: Date.parse('2026-07-10T06:00:00Z') },
+        ],
         sources: [{ label: 'Joint Typhoon Warning Center', url: 'https://www.metoc.navy.mil/jtwc/' }],
       }],
       older: 0,

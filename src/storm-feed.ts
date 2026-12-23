@@ -13,6 +13,7 @@ interface Source { label: string; url: string }
 export interface Storm extends Position {
   id: string;
   title: string;
+  track: Position[];
   sources: Source[];
 }
 
@@ -64,16 +65,22 @@ export function readStormReports(payload: unknown, now: number): StormReports {
     const title = event.title.trim();
     const name = NAMED_CYCLONE.exec(title)?.[1];
     if (event.closed !== null || !name || /^(?:unnamed|unidentified|unknown)(?: |$)/i.test(name)) continue;
-    let latest: Position | undefined;
+    const positions = new Map<number, Position>();
     if (Array.isArray(event.geometry)) {
       for (const item of event.geometry) {
         const point = position(item, now);
-        if (point && (!latest || point.reportedAt > latest.reportedAt)) latest = point;
+        if (point && !positions.has(point.reportedAt)) positions.set(point.reportedAt, point);
       }
     }
+    const ordered = [...positions.values()].sort((a, b) => a.reportedAt - b.reportedAt);
+    const latest = ordered.at(-1);
     if (!latest || typeof event.id !== 'string' || !/^EONET_\d+$/.test(event.id)) result.unplottable++;
     else if (now - latest.reportedAt > MAX_POSITION_AGE) result.older++;
-    else result.storms.push({ ...latest, id: event.id, title, sources: sources(event.sources) });
+    else result.storms.push({
+      ...latest, id: event.id, title,
+      track: ordered.filter((point) => now - point.reportedAt <= MAX_POSITION_AGE),
+      sources: sources(event.sources),
+    });
   }
   result.storms.sort((a, b) => b.reportedAt - a.reportedAt || a.title.localeCompare(b.title));
   return result;

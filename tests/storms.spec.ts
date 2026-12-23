@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mapFractionAtLongitude, solarPosition } from '../src/solar';
+import { longitudeAtMapFraction, mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mockIss } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await mockIss(page); });
@@ -50,6 +50,7 @@ test('storms start off and enabled markers open source-attributed details at the
   await expect(panel.getByRole('heading', { name: 'Hurricane Ada' })).toBeFocused();
   await expect(panel).toContainText('10 Jul 2026, 12:00 UTC');
   await expect(panel).toContainText('Latitude 30.0');
+  await expect(page.locator('#storm-track')).toBeHidden();
   await expect(panel.getByRole('link', { name: 'NOAA National Hurricane Center' })).toHaveAttribute('href', 'https://www.nhc.noaa.gov/');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -66,6 +67,39 @@ test('storms start off and enabled markers open source-attributed details at the
   await expect(marker).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(requests).toBe(1);
+});
+
+test('only the selected storm draws a reported track and it wraps at the map seam', async ({ page }) => {
+  const now = new Date('2026-07-10T17:00:00Z');
+  await page.clock.setFixedTime(now);
+  const center = solarPosition(now).longitude;
+  await page.route(feed, (route) => route.fulfill({ json: { events: [{
+    ...report('2026-07-10T12:00:00Z'),
+    geometry: [
+      { type: 'Point', coordinates: [longitudeAtMapFraction(0.06, center), 30], date: '2026-07-10T12:00:00Z' },
+      { type: 'Point', coordinates: [longitudeAtMapFraction(0.96, center), 30], date: '2026-07-10T06:00:00Z' },
+    ],
+  }] } }));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.getByRole('radio', { name: 'Storms', exact: true }).check();
+  const marker = page.getByRole('button', { name: 'Hurricane Ada' });
+  const track = page.locator('#storm-track');
+  await expect(marker).toBeVisible();
+  await expect(track).toBeHidden();
+  await marker.press('Enter');
+  await expect(marker).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByText('10 Jul 2026, 06:00 UTC')).toBeVisible();
+  await expect(track).toBeVisible();
+  expect(await track.evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!;
+    const y = Math.floor(canvas.height / 3);
+    return [1, Math.floor(canvas.width / 2), canvas.width - 2].map((x) =>
+      ctx.getImageData(x, y - 2, 1, 5).data.some((value, i) => i % 4 === 3 && value > 32));
+  })).toEqual([true, false, true]);
+  await page.keyboard.press('Escape');
+  await expect(track).toBeHidden();
+  await expect(marker).toBeFocused();
 });
 
 test('storms distinguish unavailable, empty, and out-of-date reports', async ({ page, context }) => {

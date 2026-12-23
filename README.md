@@ -15,7 +15,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
-- Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
+- Optional named tropical cyclone markers with selectable reported tracks, UTC timestamps, and source links.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Right-side controls with one weather layer at a time (None by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
@@ -35,7 +35,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
-| Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
+| Tropical cyclones | Latest reported position and, on selection, reported positions from the last 48 hours | NASA EONET can be incomplete or delayed; tracks are not storm footprints, forecasts, or warnings |
 | Weather systems (off by default) | Latest usable NOAA GFS zero-hour analysis | Global modeled 10 m winds and selected lows, not gusts, official storm identifications, fronts, or warnings |
 | ISS marker and ground track | SGP4 estimate for the current time, with 30 minutes of past and 60 minutes of future track | Calculated from CelesTrak or Where the ISS at? orbital elements, not a live observation; uncertainty increases as elements age |
 
@@ -45,7 +45,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 ## Storms
 
-Select **Storms** on the right to check for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select **None** or another weather layer to disable the storm layer and its feed requests. Open a marker or **About > Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
+Select **Storms** on the right to check for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select a marker to highlight the latest reported position and connect the storm's recent reports on the map. The panel lists the UTC times and source links. If only one position is available, no track is drawn. The line connects reports without estimating the exact path between them or extending it into the future. Select **None** or another weather layer to disable the layer and its feed requests. Numbered systems and positions older than 48 hours are excluded. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 

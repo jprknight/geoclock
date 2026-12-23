@@ -117,7 +117,6 @@ const renderer = (() => {
 function updateTime() {
   displayed = new Date();
   worldClock.update(displayed);
-  storms.updateCenterLongitude(solarPosition(displayed).longitude);
 }
 
 async function draw() {
@@ -132,6 +131,7 @@ async function draw() {
       timezones?.draw(centerLongitude, canvas.width, canvas.height);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
+      storms.draw(centerLongitude, canvas.width, canvas.height);
       iss.update(displayed, centerLongitude, canvas.width, canvas.height);
       element('render-quality').textContent = renderer.qualityLabel;
       element('loading').hidden = true;

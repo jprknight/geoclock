@@ -1,4 +1,5 @@
 import { element } from './dom';
+import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
 
@@ -24,9 +25,20 @@ function sourceLink(label: string, url: string): HTMLAnchorElement {
   return link;
 }
 
+function reportTime(reportedAt: number): HTMLTimeElement {
+  const time = document.createElement('time');
+  time.dateTime = new Date(reportedAt).toISOString();
+  time.textContent = `${utc.format(reportedAt)} UTC`;
+  return time;
+}
+
 export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void) {
   const toggle = element<HTMLInputElement>('storms-toggle');
   const overlay = element('storm-markers');
+  const track = element<HTMLCanvasElement>('storm-track');
+  const context = track.getContext('2d');
+  if (!context) throw new Error('A canvas is unavailable for tropical cyclone tracks.');
+  const ctx = context;
   const footer = element('storm-footer');
   const status = element('storm-status');
   const reportsButton = element<HTMLButtonElement>('storm-reports-button');
@@ -41,6 +53,29 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   let rendered = '';
   let visibleStorms: Storm[] = [];
   let centerLongitude = 0;
+  let selectedStormId: string | undefined;
+
+  function drawTrack() {
+    const selected = visibleStorms.find(({ id }) => id === selectedStormId);
+    track.hidden = !selected || selected.track.length < 2;
+    if (track.hidden || !selected) return;
+    const { width, height } = track;
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = '#ffd09b';
+    ctx.lineWidth = 1.5 * width / (track.clientWidth || width);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    strokeWrappedMapPath(ctx, selected.track.map(({ longitude, latitude }) => [longitude, latitude]), centerLongitude);
+  }
+
+  function selectStorm(id?: string) {
+    selectedStormId = id;
+    overlay.querySelectorAll('.storm-marker').forEach((marker, index) => {
+      if (visibleStorms[index].id === id) marker.setAttribute('aria-current', 'true');
+      else marker.removeAttribute('aria-current');
+    });
+    drawTrack();
+  }
 
   function reposition() {
     overlay.querySelectorAll<HTMLButtonElement>('.storm-marker').forEach((marker, index) => {
@@ -51,16 +86,18 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   function closePanel(restoreFocus = true): boolean {
     if (panel.hidden) return false;
     panel.hidden = true;
+    selectStorm();
     reportsButton.setAttribute('aria-expanded', 'false');
     if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
     onPanelChange();
     return true;
   }
 
-  function openPanel(trigger: HTMLButtonElement, heading?: HTMLHeadingElement) {
+  function openPanel(trigger: HTMLButtonElement, heading?: HTMLHeadingElement, stormId?: string) {
     beforeOpen();
     returnFocus = trigger;
     panel.hidden = false;
+    selectStorm(stormId);
     reportsButton.setAttribute('aria-expanded', 'true');
     (heading ?? close).focus();
     onPanelChange();
@@ -89,16 +126,28 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       heading.textContent = storm.title;
       heading.tabIndex = -1;
       const details = document.createElement('p');
-      const time = document.createElement('time');
-      time.dateTime = new Date(storm.reportedAt).toISOString();
-      time.textContent = `${utc.format(storm.reportedAt)} UTC`;
-      details.append('Latest reported position: ', time, document.createElement('br'),
+      details.append('Latest reported position: ', reportTime(storm.reportedAt), document.createElement('br'),
         `Latitude ${storm.latitude.toFixed(1)}\u00b0, longitude ${storm.longitude.toFixed(1)}\u00b0`);
       const links = document.createElement('p');
       links.className = 'storm-sources';
       links.append(sourceLink('NASA EONET record', `https://eonet.gsfc.nasa.gov/api/v3/events/${storm.id}`));
       for (const { label, url } of storm.sources) links.append(sourceLink(label, url));
       item.append(heading, details, links);
+      let history: HTMLDetailsElement | undefined;
+      if (storm.track.length > 1) {
+        history = document.createElement('details');
+        history.open = storm.id === selectedStormId;
+        const summary = document.createElement('summary');
+        summary.textContent = 'Earlier reported positions';
+        const positions = document.createElement('ol');
+        for (const point of storm.track.slice(0, -1).reverse()) {
+          const row = document.createElement('li');
+          row.append(reportTime(point.reportedAt), `: ${point.latitude.toFixed(1)}\u00b0 latitude, ${point.longitude.toFixed(1)}\u00b0 longitude`);
+          positions.append(row);
+        }
+        history.append(summary, positions);
+        item.append(history);
+      }
       list.append(item);
 
       const marker = document.createElement('button');
@@ -109,9 +158,14 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       marker.setAttribute('aria-label', storm.title);
       marker.setAttribute('aria-controls', panel.id);
       marker.title = storm.title;
-      marker.onclick = () => openPanel(marker, heading);
+      marker.onclick = () => {
+        if (history) history.open = true;
+        openPanel(marker, heading, storm.id);
+      };
       overlay.append(marker);
+      if (storm.id === selectedStormId) returnFocus = marker;
     }
+    selectStorm(storms.some(({ id }) => id === selectedStormId) ? selectedStormId : undefined);
     if (reportHadFocus) close.focus();
     if (markerHadFocus) toggle.focus();
   }
@@ -185,9 +239,14 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   return {
     closePanel,
     setEnabled,
-    updateCenterLongitude(longitude: number) {
+    draw(longitude: number, width: number, height: number) {
       centerLongitude = longitude;
+      if (track.width !== width || track.height !== height) {
+        track.width = width;
+        track.height = height;
+      }
       reposition();
+      drawTrack();
     },
   };
 }
