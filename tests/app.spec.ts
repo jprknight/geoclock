@@ -120,6 +120,35 @@ test('WebGL draws north-up Earth textures', async ({ page }) => {
   expect(south[2]).toBeGreaterThan(south[0]);
 });
 
+test('WebGL night lights stay bright without lighting the day side', async ({ page }) => {
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 1, 1);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.route('**/textures/night.jpg', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(image, 'base64') }));
+  await page.clock.setFixedTime(new Date('2026-03-20T12:00:00Z'));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#render-quality')).toContainText('WebGL 2');
+  const sample = () => page.locator('#earth').evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext('webgl2')!;
+    return [0.05, 0.5].map((fraction) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(Math.floor(canvas.width * fraction), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[0];
+    });
+  });
+  const [nightOn, dayOn] = await sample();
+  await page.locator('#lights-toggle').click();
+  await expect.poll(async () => nightOn - (await sample())[0]).toBeGreaterThan(200);
+  expect((await sample())[1]).toBe(dayOn);
+});
+
 test('Canvas 2D fallback keeps the bounded 1440 profile', async ({ page }) => {
   await page.addInitScript(
     "const getContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(type, ...options) { if (type === 'webgl2') return null; return getContext.call(this, type, ...options); };",

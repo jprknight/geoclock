@@ -91,8 +91,9 @@ void main() {
     ocean = mix(ocean, vec3(6.0, 39.0, 67.0), deepMix) * shade / 255.0;
     color = mix(color, ocean, reliefSample.a);
   }
+  color *= surfaceLight;
   if (u_lights) color += texture(u_nightTexture, uv).rgb * (1.0 - daylight) * 0.9;
-  outColor = vec4(min(color * surfaceLight, 1.0), 1.0);
+  outColor = vec4(min(color, 1.0), 1.0);
 }`;
 
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
