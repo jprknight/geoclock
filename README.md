@@ -2,7 +2,7 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled weather systems, NASA EONET for tropical cyclone reports, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled weather, NASA EONET and NOAA GOES-West for tropical cyclone reports and imagery, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
@@ -15,7 +15,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
-- Optional tropical cyclone markers with selectable reported tracks, UTC timestamps, and source links.
+- Reported tropical cyclone tracks and automatic, masked NOAA infrared animation where GOES-West coverage is available.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Right-side controls with one weather layer at a time (Storms by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
@@ -61,7 +61,7 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 
 ## Scope and roadmap
 
-The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported tropical cyclones; the experimental Weather systems layer shows selected modeled lows instead. Weather animation and additional event types remain future work.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported tropical cyclones; the experimental Weather systems layer shows selected modeled lows instead. See the [project knowledge base](docs/knowledge.md) for decisions, deployment lessons, and remaining improvements.
 
 ## ISS
 
