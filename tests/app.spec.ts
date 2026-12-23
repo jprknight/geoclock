@@ -32,7 +32,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.keyboard.press('Escape');
   await page.keyboard.press('l');
   await expect(page.locator('#lights-toggle')).toHaveAttribute('aria-pressed', 'false');
-  await page.keyboard.press('?');
+  await page.keyboard.press('Shift+/');
   await expect(page.locator('#about')).toBeVisible();
   await expect(page.locator('#connection')).toBeVisible();
   await expect(page.locator('.provenance')).toBeVisible();
@@ -44,7 +44,9 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.keyboard.press('?');
   await expect(page.locator('#auto-hide')).not.toBeChecked();
   await page.keyboard.press('Escape');
-  await page.locator('#earth').click({ position: { x: 100, y: 100 } });
+  const map = await page.locator('#earth').boundingBox();
+  if (!map) throw new Error('Expected the map to be visible before selecting a location');
+  await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
   await expect(page.locator('#location')).toContainText('Sun altitude');
   await expect(page.getByRole('tooltip')).toBeVisible();
   await page.getByRole('button', { name: 'Save image', exact: true }).hover();

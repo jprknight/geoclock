@@ -1,90 +1,81 @@
 import zones from './timezone-zones.json';
+import regions from './timezone-regions.json';
 import dateLine from './international-date-line.json';
 import { mapFractionAtLongitude } from './solar';
 
 const WIDTH = 2880;
 const HEIGHT = 1440;
+const REGION_WIDTH = WIDTH / 2;
+const REGION_HEIGHT = HEIGHT / 2;
 
 export async function loadTimezones(canvas: HTMLCanvasElement) {
-  const response = await fetch(`${import.meta.env.BASE_URL}textures/timezone-zones.png`).catch((cause: unknown) => {
-    throw new Error('Time-zone boundaries could not be loaded. Reconnect and reload.', { cause });
-  });
-  if (!response.ok) throw new Error(`Time-zone boundaries could not be loaded (${response.status}). Reconnect and reload.`);
-  const image = await createImageBitmap(await response.blob());
-  if (image.width !== WIDTH || image.height !== HEIGHT) {
-    image.close();
-    throw new Error('The time-zone boundary data has an unexpected size.');
-  }
+  const loadImage = async (path: string, width: number, height: number) => {
+    const response = await fetch(`${import.meta.env.BASE_URL}textures/${path}`).catch((cause: unknown) => {
+      throw new Error('Time-zone boundaries could not be loaded. Reconnect and reload.', { cause });
+    });
+    if (!response.ok) throw new Error(`Time-zone boundaries could not be loaded (${response.status}). Reconnect and reload.`);
+    const image = await createImageBitmap(await response.blob());
+    if (image.width !== width || image.height !== height) {
+      image.close();
+      throw new Error('The time-zone boundary data has an unexpected size.');
+    }
+    return image;
+  };
+  const [detailImage, regionImage] = await Promise.all([
+    loadImage('timezone-zones.png', WIDTH, HEIGHT),
+    loadImage('timezone-regions.png', REGION_WIDTH, REGION_HEIGHT),
+  ]);
+  const detail = document.createElement('canvas');
+  detail.width = WIDTH;
+  detail.height = HEIGHT;
+  const detailContext = detail.getContext('2d', { willReadFrequently: true });
   const raster = document.createElement('canvas');
-  raster.width = WIDTH;
-  raster.height = HEIGHT;
-  const source = raster.getContext('2d', { willReadFrequently: true });
+  raster.width = REGION_WIDTH;
+  raster.height = REGION_HEIGHT;
+  const rasterContext = raster.getContext('2d', { willReadFrequently: true });
   const overlay = canvas.getContext('2d');
-  if (!source || !overlay) throw new Error('A canvas is unavailable for time-zone boundaries.');
-  const rasterContext = source;
-  source.drawImage(image, 0, 0);
-  image.close();
-  const data = source.getImageData(0, 0, WIDTH, HEIGHT).data;
+  if (!detailContext || !rasterContext || !overlay) throw new Error('A canvas is unavailable for time-zone boundaries.');
+  detailContext.drawImage(detailImage, 0, 0);
+  rasterContext.drawImage(regionImage, 0, 0);
+  detailImage.close();
+  regionImage.close();
+  const data = detailContext.getImageData(0, 0, WIDTH, HEIGHT).data;
+  const regionData = rasterContext.getImageData(0, 0, REGION_WIDTH, REGION_HEIGHT).data;
   const firstZones: number[] = [];
   const secondZones: number[] = [];
   const outputPixels: number[] = [];
   const addEdge = (first: number, second: number, output: number) => {
-    const a = data[first] * 256 + data[first + 1];
-    const b = data[second] * 256 + data[second + 1];
-    if (!a || !b || a === b) return;
-    firstZones.push(a);
-    secondZones.push(b);
+    const firstId = regionData[first] * 256 + regionData[first + 1];
+    const secondId = regionData[second] * 256 + regionData[second + 1];
+    if (!firstId || !secondId || firstId === secondId) return;
+    if (regions[firstId] === null || regions[firstId] === undefined
+      || regions[secondId] === null || regions[secondId] === undefined) return;
+    firstZones.push(firstId);
+    secondZones.push(secondId);
     outputPixels.push(output);
   };
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const i = (y * WIDTH + x) * 4;
-      const right = (y * WIDTH + (x + 1) % WIDTH) * 4;
-      const below = (Math.min(y + 1, HEIGHT - 1) * WIDTH + x) * 4;
-      const output = (Math.floor(y / 2) * (WIDTH / 2) + Math.floor(x / 2)) * 4;
+  for (let y = 0; y < REGION_HEIGHT; y++) {
+    for (let x = 0; x < REGION_WIDTH; x++) {
+      const i = (y * REGION_WIDTH + x) * 4;
+      const right = (y * REGION_WIDTH + (x + 1) % REGION_WIDTH) * 4;
+      const below = (Math.min(y + 1, REGION_HEIGHT - 1) * REGION_WIDTH + x) * 4;
+      const output = i;
       addEdge(i, right, output);
       addEdge(i, below, output);
     }
   }
-  raster.width = WIDTH / 2;
-  raster.height = HEIGHT / 2;
   canvas.width = 1440;
   canvas.height = 720;
-  let lastMinute = NaN;
-  let lastOffsets = '';
-
-  function updateLines(date: Date) {
-    const minute = Math.floor(date.getTime() / 60_000);
-    if (minute === lastMinute) return;
-    lastMinute = minute;
-    const offsets = zones.map((zone) => {
-      if (!zone) return undefined;
-      try {
-        const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
-        const offset = format.formatToParts(date).find((part) => part.type === 'timeZoneName')?.value;
-        if (!offset) throw new Error('The browser did not provide a UTC offset.');
-        return offset;
-      } catch (cause) {
-        console.warn(`Current UTC offset unavailable for ${zone}; its boundaries are not drawn.`, cause);
-        return undefined;
-      }
-    });
-    const version = JSON.stringify(offsets);
-    if (version === lastOffsets) return;
-    lastOffsets = version;
-    const lines = rasterContext.createImageData(WIDTH / 2, HEIGHT / 2);
-    for (let i = 0; i < firstZones.length; i++) {
-      const firstOffset = offsets[firstZones[i]];
-      const secondOffset = offsets[secondZones[i]];
-      if (!firstOffset || !secondOffset || firstOffset === secondOffset) continue;
-      const output = outputPixels[i];
-      lines.data[output] = 220;
-      lines.data[output + 1] = 225;
-      lines.data[output + 2] = 230;
-      lines.data[output + 3] = 135;
-    }
-    rasterContext.putImageData(lines, 0, 0);
+  const lines = rasterContext.createImageData(REGION_WIDTH, REGION_HEIGHT);
+  for (let i = 0; i < firstZones.length; i++) {
+    if (regions[firstZones[i]] === regions[secondZones[i]]) continue;
+    const output = outputPixels[i];
+    lines.data[output] = 220;
+    lines.data[output + 1] = 225;
+    lines.data[output + 2] = 230;
+    lines.data[output + 3] = 135;
   }
+  rasterContext.putImageData(lines, 0, 0);
 
   return {
     lookup(latitude: number, longitude: number): string | undefined {
@@ -93,8 +84,7 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       const index = (y * WIDTH + x) * 4;
       return zones[data[index] * 256 + data[index + 1]] || undefined;
     },
-    draw(centerLongitude: number, date: Date) {
-      updateLines(date);
+    draw(centerLongitude: number) {
       const width = canvas.width;
       const height = canvas.height;
       overlay.clearRect(0, 0, width, height);

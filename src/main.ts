@@ -109,7 +109,7 @@ async function draw() {
     if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedDate = date;
       const centerLongitude = solarPosition(date).longitude;
-      timezones?.draw(centerLongitude, date);
+      timezones?.draw(centerLongitude);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
       iss.update(displayed, centerLongitude);
@@ -232,7 +232,7 @@ element('screenshot').onclick = () => {
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
-    'Time zones: Timezone Boundary Builder / OpenStreetMap contributors (ODbL). Date Line: Natural Earth.',
+    'Standard time-zone regions: Natural Earth. Detailed lookup: Timezone Boundary Builder / OpenStreetMap contributors (ODbL).',
     ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
       ? ['ISS estimated ground track: CelesTrak orbital elements / satellite.js.'] : []),
     ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),
@@ -387,7 +387,8 @@ document.addEventListener('keydown', (event) => {
     || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
     || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
   const shortcut: Record<string, string> = { l: 'lights-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
-  const id = shortcut[event.key.toLowerCase()];
+  const key = event.key.toLowerCase();
+  const id = shortcut[key] ?? (event.code === 'Slash' && event.shiftKey ? 'about-toggle' : undefined);
   if (id) { event.preventDefault(); element(id).click(); }
 });
 document.addEventListener('pointermove', wake, { passive: true });
