@@ -1,5 +1,6 @@
 import { decodeGfsField, GFS_FIELDS, type GfsField } from './gfs-grib';
 import { detectWeatherLows, type WeatherAnalysis } from './weather-analysis';
+import { encodeWind } from './weather-wind';
 
 const ARCHIVE = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com';
 const FIELDS = ['pressure', 'eastWind', 'northWind', 'terrain'] as const;
@@ -46,7 +47,7 @@ export async function loadGfsAnalysis(now: number, retained: number | undefined,
     }));
     signal.throwIfAborted();
     const [pressure, eastWind, northWind, terrain] = fields;
-    return { time, lows: detectWeatherLows({ pressure, eastWind, northWind, terrain }) };
+    return { time, lows: detectWeatherLows({ pressure, eastWind, northWind, terrain }), wind: encodeWind(eastWind, northWind) };
   }
   throw new Error('No recent NOAA GFS analysis is available.');
 }

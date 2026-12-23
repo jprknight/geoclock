@@ -27,10 +27,17 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #earth { display: block; width: 100%; height: 100%; cursor: crosshair; }
 #cloud-layer { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #weather-layer { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#cloud-observation, #weather-observation { position: absolute; z-index: 3; top: 8px; max-width: min(440px, 60%); margin: 0; padding: 4px 7px; border-radius: 4px; background: #080e18c9; color: #e9ebed; font-size: 11px; line-height: 1.4; pointer-events: none; }
-#cloud-observation { right: 8px; }
-#weather-observation { left: 8px; color: #c9f3ff; max-width: min(340px, calc(50% - 12px)); }
-#weather-observation:not([hidden]) ~ #cloud-observation { max-width: min(440px, calc(50% - 12px)); }
+#cloud-observation, #weather-observation { margin: 0; padding: 4px 7px; border-radius: 4px; background: #080e18c9; color: #e9ebed; font-size: 11px; line-height: 1.4; }
+#cloud-observation { position: absolute; z-index: 3; top: 8px; right: 8px; max-width: min(440px, 60%); pointer-events: none; }
+#weather-info { position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; justify-items: start; gap: 3px; max-width: min(340px, calc(50% - 12px)); pointer-events: none; }
+#weather-observation { color: #c9f3ff; }
+#weather-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin: 0; padding: 3px 6px; border-radius: 4px; background: #080e18d9; color: #e9ebed; font-size: 10px; line-height: 1.3; }
+#weather-legend span:not(:first-child)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 3px; background: var(--wind-color); }
+.wind-green { --wind-color: #36c274; }
+.wind-yellow { --wind-color: #ffd736; }
+.wind-orange { --wind-color: #ff8528; }
+.wind-red { --wind-color: #f23634; }
+#weather-info:has(#weather-observation:not([hidden])) ~ #cloud-observation { max-width: min(440px, calc(50% - 12px)); }
 #cloud-observation[data-stale="true"], #weather-observation[data-stale="true"] { color: #e8bc78; }
 #date-line { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }

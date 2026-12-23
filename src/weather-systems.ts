@@ -2,10 +2,13 @@ import { element } from './dom';
 import { GFS_CYCLE_MS, loadGfsAnalysis } from './gfs-feed';
 import { mapFractionAtLongitude } from './solar';
 import { MAX_SYSTEMS_PER_HEMISPHERE, type Offset, type WeatherAnalysis, type WeatherLow } from './weather-analysis';
+import { GRID_HEIGHT, GRID_WIDTH } from './gfs-grib';
+import { decodeWind, WIND_LEGEND, windColor } from './weather-wind';
 
-const CACHE = 'geoclock-gfs-weather-v1';
+const CACHE = 'geoclock-gfs-weather-v2';
 const REFRESH_MS = 15 * 60_000;
 const STALE_MS = 2 * GFS_CYCLE_MS;
+const WIND_SCALE = 3;
 
 function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -32,37 +35,34 @@ function readCache(): WeatherAnalysis | undefined {
   const frame: unknown = JSON.parse(saved);
   if (frame === null || typeof frame !== 'object' || !('time' in frame)
     || !inRange(frame.time, 0, Date.now()) || frame.time % GFS_CYCLE_MS !== 0 || !('lows' in frame)
-    || !Array.isArray(frame.lows) || frame.lows.length > 2 * MAX_SYSTEMS_PER_HEMISPHERE || !frame.lows.every(isLow)) {
+    || !Array.isArray(frame.lows) || frame.lows.length > 2 * MAX_SYSTEMS_PER_HEMISPHERE || !frame.lows.every(isLow)
+    || !('wind' in frame) || typeof frame.wind !== 'string'
+    || frame.wind.length !== Math.ceil(GRID_WIDTH * GRID_HEIGHT / 3) * 4) {
     throw new Error('Invalid saved NOAA GFS analysis.');
   }
-  return { time: frame.time, lows: frame.lows };
+  return { time: frame.time, lows: frame.lows, wind: frame.wind };
 }
 
-function paint(context: CanvasRenderingContext2D, analysis: WeatherAnalysis, longitude: number, width: number, height: number, scale: number) {
+function paint(context: CanvasRenderingContext2D, analysis: WeatherAnalysis, wind: HTMLCanvasElement,
+  longitude: number, width: number, height: number, scale: number) {
   context.save();
-  context.lineJoin = 'round';
+  const origin = mapFractionAtLongitude(0, longitude) * width;
+  for (const offset of [-width, 0, width]) {
+    const left = origin + offset;
+    context.save();
+    context.beginPath();
+    context.rect(left, 0, width, height);
+    context.clip();
+    context.drawImage(wind, left - width / GRID_WIDTH / WIND_SCALE / 2, -height / 180 / WIND_SCALE / 2,
+      width + width / GRID_WIDTH / WIND_SCALE, height + height / 180 / WIND_SCALE);
+    context.restore();
+  }
   context.textBaseline = 'middle';
   for (const low of analysis.lows) {
     const center = mapFractionAtLongitude(low.longitude, longitude) * width;
     const y = (90 - low.latitude) * height / 180;
     for (const offset of [-width, 0, width]) {
       const x = center + offset;
-      for (const [i, ring] of low.contours.entries()) {
-        context.beginPath();
-        ring.forEach(([lon, lat], index) => {
-          const pointX = x + lon * width / 360;
-          const pointY = y - lat * height / 180;
-          if (index === 0) context.moveTo(pointX, pointY);
-          else context.lineTo(pointX, pointY);
-        });
-        context.closePath();
-        context.strokeStyle = '#091523b8';
-        context.lineWidth = 2.4 * scale;
-        context.stroke();
-        context.strokeStyle = i === 0 ? '#99e5f6d4' : '#99e5f699';
-        context.lineWidth = 1.1 * scale;
-        context.stroke();
-      }
       context.font = `700 ${12 * scale}px sans-serif`;
       context.fillStyle = '#c9f3ff';
       context.strokeStyle = '#091523';
@@ -82,10 +82,17 @@ function paint(context: CanvasRenderingContext2D, analysis: WeatherAnalysis, lon
 export function initWeatherSystems() {
   const canvas = element<HTMLCanvasElement>('weather-layer');
   const badge = element('weather-observation');
+  const legend = element('weather-legend');
   const status = element('weather-status');
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('A canvas is unavailable for weather systems.');
   const context = ctx;
+  const windCanvas = document.createElement('canvas');
+  windCanvas.width = GRID_WIDTH * WIND_SCALE + 1;
+  windCanvas.height = (GRID_HEIGHT - 1) * WIND_SCALE + 1;
+  const windCtx = windCanvas.getContext('2d');
+  if (!windCtx) throw new Error('A canvas is unavailable for NOAA wind speeds.');
+  const windContext = windCtx;
   let enabled = false;
   let current: WeatherAnalysis | undefined;
   let refreshError = false;
@@ -94,6 +101,22 @@ export function initWeatherSystems() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let longitude = 0;
   let renderWidth = 0;
+
+  function prepareWind(encoded: string) {
+    const speeds = decodeWind(encoded);
+    const pixels = windContext.createImageData(windCanvas.width, windCanvas.height);
+    for (let y = 0; y < windCanvas.height; y++) {
+      const row = Math.floor(y / WIND_SCALE), next = Math.min(row + 1, GRID_HEIGHT - 1), ty = y / WIND_SCALE - row;
+      for (let x = 0; x < windCanvas.width; x++) {
+        const col = Math.floor(x / WIND_SCALE), tx = x / WIND_SCALE - col;
+        const left = col % GRID_WIDTH, right = (col + 1) % GRID_WIDTH;
+        const speed = (speeds[row * GRID_WIDTH + left] * (1 - tx) + speeds[row * GRID_WIDTH + right] * tx) * (1 - ty)
+          + (speeds[next * GRID_WIDTH + left] * (1 - tx) + speeds[next * GRID_WIDTH + right] * tx) * ty;
+        pixels.data.set(windColor(speed), (y * windCanvas.width + x) * 4);
+      }
+    }
+    windContext.putImageData(pixels, 0, 0);
+  }
 
   function updateStatus() {
     const offline = !navigator.onLine;
@@ -112,14 +135,15 @@ export function initWeatherSystems() {
     if (status.textContent !== description) status.textContent = description;
     if (badge.textContent !== badgeText) badge.textContent = badgeText;
     badge.hidden = !enabled;
+    legend.hidden = !enabled || !current;
     badge.dataset.stale = String(Boolean(stale));
-    canvas.hidden = !enabled || !current?.lows.length;
-    const label = `${description}. L marks a modeled low; numbers are hPa.`;
+    canvas.hidden = !enabled || !current;
+    const label = `${description}. ${WIND_LEGEND}. L marks a modeled low; numbers are hPa.`;
     if (!canvas.hidden && canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
   }
 
   function render() {
-    if (!enabled || !current?.lows.length || !renderWidth) return;
+    if (!enabled || !current || !renderWidth) return;
     const width = Math.min(1440, renderWidth);
     const height = width / 2;
     if (canvas.width !== width || canvas.height !== height) {
@@ -128,7 +152,7 @@ export function initWeatherSystems() {
     }
     context.clearRect(0, 0, width, height);
     const cssWidth = canvas.clientWidth || width;
-    paint(context, current, longitude, width, height, width / cssWidth);
+    paint(context, current, windCanvas, longitude, width, height, width / cssWidth);
   }
 
   function cancel() {
@@ -147,6 +171,7 @@ export function initWeatherSystems() {
         AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]));
       if (request !== controller) return;
       if (next) {
+        prepareWind(next.wind);
         current = next;
         try {
           localStorage.setItem(CACHE, JSON.stringify(next));
@@ -187,7 +212,10 @@ export function initWeatherSystems() {
         cancel();
         refreshError = false;
       } else if (!current) {
-        try { current = readCache(); }
+        try {
+          const restored = readCache();
+          if (restored) { prepareWind(restored.wind); current = restored; }
+        }
         catch (cause) {
           console.warn('Saved NOAA GFS analysis could not be restored.', cause);
           cacheError = 'Saved analysis could not be restored';
@@ -203,11 +231,12 @@ export function initWeatherSystems() {
       render();
     },
     drawExport(ctx: CanvasRenderingContext2D, width: number, height: number, scale: number) {
-      if (enabled && current?.lows.length) paint(ctx, current, longitude, width, height, scale);
+      if (enabled && current) paint(ctx, current, windCanvas, longitude, width, height, scale);
     },
     get caption(): string[] {
       return enabled && current ? [status.textContent ?? '',
-        'NOAA GFS modeled pressure and wind: selected low centers (hPa), not storm warnings.'] : [];
+        'NOAA GFS modeled 10 m wind, not gusts or storm warnings; selected low centers in hPa.',
+        WIND_LEGEND] : [];
     },
   };
 }

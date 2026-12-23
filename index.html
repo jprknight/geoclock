@@ -21,7 +21,10 @@
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
             <div id="city-markers" role="group" aria-label="Major city labels" hidden></div>
-            <p id="weather-observation" hidden></p>
+            <div id="weather-info">
+              <p id="weather-observation" hidden></p>
+              <p id="weather-legend" aria-label="Modeled wind speed in knots: green 20 to 33, yellow 34 to 47, orange 48 to 63, red 64 and above. Below 20 is transparent." hidden><span>Wind kt</span> <span class="wind-green">20</span> <span class="wind-yellow">34</span> <span class="wind-orange">48</span> <span class="wind-red">64+</span></p>
+            </div>
             <p id="cloud-observation" hidden></p>
             <div id="city-tooltip" role="tooltip" hidden>
               <time id="city-time"></time>
@@ -71,7 +74,7 @@
         <p>Storms is on by default and checks NASA EONET for named tropical cyclone reports. Use Storms to hide the layer and stop feed requests. Storm reports require a connection and aren't cached offline. Visible storm markers are included in saved images with source attribution; report details are not.</p>
         <label class="check"><input id="weather-toggle" type="checkbox" aria-controls="weather-layer weather-status"> Weather systems (W)</label>
         <p id="weather-status" role="status">Weather systems are off.</p>
-        <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. The blue L marks a selected modeled low, with central pressure in hPa and nearby pressure contours. This experimental layer covers both hemispheres outside the tropics and shows neither fronts nor warnings. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available when offline and is marked stale.</p>
+        <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. Colors show modeled 10 m wind speeds globally, not gusts: green 20–33, yellow 34–47, orange 48–63, red 64+ knots. Winds below 20 knots are unshaded. The blue L marks a selected modeled low and its central pressure in hPa; these markers exclude the tropics. Strong winds can occur outside lows and do not alone identify a storm. This experimental display is not a warning or a forecast. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available offline and is marked stale.</p>
         <label class="check"><input id="clouds-toggle" type="checkbox"> Satellite clouds (C)</label>
         <p id="cloud-status" role="status">Satellite clouds are off.</p>
         <p>Optional <a href="https://satcorps.larc.nasa.gov/new/products/global-cloud-composite/index.html">NASA SatCORPS Global Cloud Composite</a> combines satellite observations into hourly frames. The display uses the cloud mask and 10.8 µm infrared imagery to emphasize colder clouds; it is not a photograph or a severe-storm classification. Warm clouds and missing observations may not appear. The UTC time is the composite hour, not a simultaneous observation everywhere. Availability is checked every 15 minutes. Frames over four hours old, offline images, and failed refreshes are marked stale. Only the last good image is cached.</p>

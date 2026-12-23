@@ -16,6 +16,7 @@ export interface WeatherLow {
 export interface WeatherAnalysis {
   time: number;
   lows: WeatherLow[];
+  wind: string;
 }
 
 function gridIndex(x: number, y: number): number {

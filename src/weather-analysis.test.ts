@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { fixtureFields, fixtureGrib } from '../tests/gfs-fixture';
 import { decodeGfsField } from './gfs-grib';
 import { detectWeatherLows } from './weather-analysis';
+import { decodeWind, encodeWind, windColor } from './weather-wind';
 
 test('decodes spatially differenced NOAA pressure without losing its original seed values', () => {
   const cycle = new Date('2026-12-22T18:00:00Z');
@@ -30,4 +31,17 @@ test('does not present a pressure minimum without cyclonic winds, a high-terrain
   const openTrough = fixtureFields([{ lat: 40, lon: 0 }]);
   for (let x = 1; x <= 20; x++) openTrough.pressure[50 * 360 + x] = 98100 + x;
   expect(detectWeatherLows(openTrough)).toEqual([]);
+});
+
+test('wind colors reflect modeled speed and retain the same values through caching', () => {
+  const fields = fixtureFields([]);
+  fields.eastWind.set([0, 20, 34, 48, 64].map((knots) => knots / 1.943844492));
+  const restored = decodeWind(encodeWind(fields.eastWind, fields.northWind));
+  const speeds = Array.from(restored.slice(0, 5));
+  expect(speeds).toEqual([0, 40, 68, 96, 128]);
+  expect(speeds.map(windColor)).toEqual([
+    [0, 0, 0, 0], [54, 194, 116, 135], [255, 215, 54, 160],
+    [255, 133, 40, 185], [242, 54, 52, 205],
+  ]);
+  expect(() => decodeWind('AA==')).toThrow('wind grid');
 });
