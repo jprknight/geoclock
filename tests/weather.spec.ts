@@ -8,7 +8,7 @@ const NOW = new Date('2026-12-23T02:00:00Z');
 const CYCLE = new Date('2026-12-22T18:00:00Z');
 const ARCHIVE = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com';
 
-test('weather is opt-in, uses the last available global analysis, wraps at the map edge, and survives offline reload', async ({ page, context }) => {
+test('wind is opt-in, uses the last available global analysis, wraps at the map edge, and survives offline reload', async ({ page, context }) => {
   await page.clock.setFixedTime(NOW);
   await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',

@@ -44,8 +44,8 @@ export function goesWestRegion(latitude: number, longitude: number) {
         west + (x + 0.5) * REGION_DEGREES / REGION_PIXELS);
       if (!sample) continue;
       offsets[i] = sample.offset;
-      const edge = Math.min(x, y, REGION_PIXELS - 1 - x, REGION_PIXELS - 1 - y);
-      opacity[i] = 255 * Math.min(edge / 14, sample.fade, 1);
+      const distance = Math.hypot((x + 0.5) / REGION_PIXELS - 0.5, (y + 0.5) / REGION_PIXELS - 0.5);
+      opacity[i] = 255 * Math.min(Math.max((0.5 - distance) / 0.13, 0), sample.fade, 1);
     }
   }
   return { west, north, offsets, opacity };
@@ -60,7 +60,12 @@ export function projectGoesWestFrame(source: Uint8ClampedArray, { offsets, opaci
     frame.data[pixel] = source[offset];
     frame.data[pixel + 1] = source[offset + 1];
     frame.data[pixel + 2] = source[offset + 2];
-    frame.data[pixel + 3] = opacity[i];
+    const r = source[offset], g = source[offset + 1], b = source[offset + 2];
+    const saturation = Math.max(r, g, b) - Math.min(r, g, b);
+    const brightness = (r + g + b) / 3;
+    // The enhanced infrared JPEG has no cloud mask; suppress warm, low-contrast background.
+    const cloud = Math.max((brightness - 120) / 65, (saturation - 15) / 40);
+    frame.data[pixel + 3] = opacity[i] * Math.min(Math.max(cloud, 0), 1);
   }
   return createImageBitmap(frame);
 }

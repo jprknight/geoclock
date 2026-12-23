@@ -3,6 +3,7 @@ import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
 import { initStormSatellite } from './storm-satellite';
+import { coversGoesWestRegion } from './goes-west';
 
 const REFRESH_MS = 15 * 60_000;
 const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
@@ -47,7 +48,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   const close = element<HTMLButtonElement>('storm-close');
   const panelStatus = element('storm-panel-status');
   const list = element('storm-reports');
-  const satellite = initStormSatellite(hideReport, () => closePanel());
+  const satellite = initStormSatellite(hideReport, stopSatellite);
   const satellitePlayer = element('storm-satellite');
   const satelliteControls = element('storm-satellite-controls');
   let enabled = false;
@@ -58,6 +59,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   let visibleStorms: Storm[] = [];
   let centerLongitude = 0;
   let selectedStormId: string | undefined;
+  let satelliteStopped = false;
 
   function drawTrack() {
     const selected = visibleStorms.find(({ id }) => id === selectedStormId);
@@ -96,8 +98,8 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   }
 
   function closePanel(restoreFocus = true): boolean {
-    if (panel.hidden && !satellite.active) return false;
-    selectStorm();
+    if (panel.hidden) return false;
+    if (!satellite.active) selectStorm();
     hideReport();
     if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
     return true;
@@ -107,10 +109,19 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     beforeOpen();
     returnFocus = trigger;
     panel.hidden = false;
-    selectStorm(stormId);
+    if (stormId) {
+      satelliteStopped = false;
+      selectStorm(stormId);
+    }
     reportsButton.setAttribute('aria-expanded', 'true');
     (heading ?? close).focus();
     onPanelChange();
+  }
+
+  function stopSatellite() {
+    satelliteStopped = true;
+    selectStorm();
+    (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
   }
 
   function setStatus(message: string) {
@@ -178,7 +189,10 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       overlay.append(marker);
       if (storm.id === selectedStormId) returnFocus = marker;
     }
-    selectStorm(storms.some(({ id }) => id === selectedStormId) ? selectedStormId : undefined);
+    const selected = storms.find(({ id }) => id === selectedStormId);
+    const automatic = !satelliteStopped && !selected
+      ? storms.find(({ latitude, longitude }) => coversGoesWestRegion(latitude, longitude)) : undefined;
+    selectStorm(selected?.id ?? automatic?.id);
     if (reportHadFocus) {
       if (active instanceof HTMLElement && satellitePlayer.contains(active) && !satellitePlayer.hidden) active.focus();
       else close.focus();
@@ -216,6 +230,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       if (controller.signal.aborted) return;
       setStatus(reportStatus(reports));
       render(reports.storms);
+      if (!satelliteStopped) satellite.refresh();
     } catch (cause) {
       if (controller.signal.aborted) return;
       console.warn('Storm reports could not be loaded.', cause);
@@ -233,6 +248,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     enabled = value;
     footer.hidden = !enabled;
     if (enabled) {
+      satelliteStopped = false;
       setStatus('Checking NASA EONET for storm reports...');
       void refresh();
     } else {

@@ -38,6 +38,7 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
   let region: { north: number; west: number } | undefined;
   let centerLongitude = 0;
   let mapWidth = 0;
+  let userPaused = false;
 
   function setPlaybackLabel(label: 'Pause' | 'Resume') {
     playback.textContent = label;
@@ -91,6 +92,8 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
     request = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
     status.textContent = 'Loading NOAA GOES-West infrared frames...';
+    frameStatus.textContent = frames.length ? 'Updating NOAA scans...' : 'Loading NOAA scans...';
+    controls.hidden = false;
     toggle.disabled = true;
     const loaded: Frame[] = [];
     try {
@@ -116,21 +119,23 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
       }
       signal.throwIfAborted();
       if (loaded.length < 2) throw new Error('NOAA returned fewer than two recent frames.');
+      const previous = frames;
       frames = loaded;
+      previous.forEach((frame) => frame.image.close());
       region = { north: projection.north, west: projection.west };
       index = 0;
       image.hidden = controls.hidden = false;
+      playback.disabled = false;
       toggle.textContent = 'Return to satellite loop';
       status.textContent = '';
       frameStatus.textContent = loaded.length < FRAME_COUNT ? `${loaded.length} of ${FRAME_COUNT} scans available.` : '';
-      if (document.hidden) showFrame();
+      if (document.hidden || userPaused) showFrame();
       else play();
-      showOnMap();
-      playback.focus();
     } catch (cause) {
       if (!controller.signal.aborted) {
         console.warn('NOAA cyclone imagery could not be loaded.', cause);
         status.textContent = 'NOAA satellite loop unavailable. Try again later.';
+        frameStatus.textContent = frames.length ? 'Update failed; showing older scans.' : 'NOAA scans unavailable; retrying.';
       }
     } finally {
       if (frames !== loaded) loaded.forEach((frame) => frame.image.close());
@@ -146,12 +151,21 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
     showOnMap();
     playback.focus();
   };
-  playback.onclick = () => { if (timer) pause(); else play(); };
+  playback.onclick = () => {
+    userPaused = Boolean(timer);
+    if (userPaused) pause(); else play();
+  };
   element('storm-satellite-close').onclick = closeLoop;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    else if (!userPaused && frames.length) play();
+  });
 
   return {
     get active() { return !controls.hidden; },
+    refresh() {
+      if (storm && !document.hidden && (!frames.length || Date.now() - frames[frames.length - 1].time >= 40 * 60_000)) void load();
+    },
     draw(longitude: number, width: number) {
       centerLongitude = longitude;
       mapWidth = width;
@@ -160,7 +174,8 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
     select(next: Storm | undefined, slot?: HTMLElement) {
       const supported = next !== undefined && coversGoesWestRegion(next.latitude, next.longitude);
       const wasSupported = storm !== undefined && coversGoesWestRegion(storm.latitude, storm.longitude);
-      const changed = storm?.id !== next?.id || supported !== wasSupported;
+      const changed = storm?.id !== next?.id || supported !== wasSupported
+        || storm?.latitude !== next?.latitude || storm?.longitude !== next?.longitude;
       storm = next;
       if (changed) {
         request?.abort();
@@ -169,8 +184,13 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
         frames.forEach((frame) => frame.image.close());
         frames = [];
         region = undefined;
+        userPaused = false;
         image.hidden = controls.hidden = true;
         image.width = image.height = 1;
+        playback.disabled = true;
+        timestamp.textContent = '';
+        timestamp.removeAttribute('datetime');
+        frameStatus.textContent = '';
         toggle.disabled = false;
         toggle.textContent = 'Play satellite loop';
         toggle.hidden = !supported;
@@ -178,6 +198,7 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
       }
       if (slot && player.parentElement !== slot) slot.append(player);
       player.hidden = !next || !slot;
+      if (changed && supported && !document.hidden) void load();
     },
   };
 }

@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mockIss } from './fixtures';
 
-test.beforeEach(async ({ page }) => { await mockIss(page); });
+test.beforeEach(async ({ page }) => {
+  await mockIss(page);
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
+});
 
 const feed = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms';
 const report = (date: string) => ({
@@ -13,7 +16,7 @@ const report = (date: string) => ({
   sources: [{ id: 'NOAA_NHC', url: 'https://www.nhc.noaa.gov/' }],
 });
 
-test('storms start off and enabled markers open source-attributed details at the reported location', async ({ page }) => {
+test('storms start on and markers open source-attributed details at the reported location', async ({ page }) => {
   const now = '2026-07-10T17:00:00Z';
   await page.clock.setFixedTime(new Date(now));
   let requests = 0;
@@ -26,9 +29,6 @@ test('storms start off and enabled markers open source-attributed details at the
   await expect(page.getByRole('navigation', { name: 'Map controls' })).not.toContainText('No live weather imagery');
   const toggle = page.getByRole('radio', { name: 'Storms', exact: true });
   const none = page.getByRole('radio', { name: 'None' });
-  await expect(none).toBeChecked();
-  expect(requests).toBe(0);
-  await none.press('ArrowLeft');
   await expect(toggle).toBeChecked();
   await expect(none).not.toBeChecked();
   await expect(page.locator('#storm-status')).toContainText('1 tropical cyclone');
@@ -66,6 +66,9 @@ test('storms start off and enabled markers open source-attributed details at the
   await expect(toggle).not.toBeChecked();
   await expect(marker).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(none).toBeChecked();
   expect(requests).toBe(1);
 });
 
@@ -139,8 +142,10 @@ test('the satellite loop plays on the map at the reported location and wraps as 
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 678;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#5696d3';
+    ctx.fillStyle = '#555555';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#5696d3';
+    ctx.fillRect(185, 170, 85, 80);
     // Kauai's north coast in the NOAA 678 x 678 full-disk product.
     ctx.fillStyle = '#f52222';
     ctx.fillRect(198, 189, 8, 8);
@@ -163,20 +168,15 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   });
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  await page.getByRole('radio', { name: 'Storms', exact: true }).check();
   const marker = page.getByRole('button', { name: 'Tropical Cyclone 08P' });
-  await marker.press('Enter');
   const track = page.locator('#storm-track');
   const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
   const layer = page.locator('#storm-satellite-image');
   const controls = page.getByRole('group', { name: 'Cyclone satellite playback' });
-  await expect(track).toBeVisible();
-  await expect(layer).toBeHidden();
-  expect(downloads).toEqual([]);
-  await panel.getByRole('button', { name: 'Play satellite loop' }).click();
   const pause = controls.getByRole('button', { name: 'Pause satellite loop' });
   const resume = controls.getByRole('button', { name: 'Resume satellite loop' });
-  await expect(pause).toBeFocused();
+  await expect(pause).toBeEnabled();
+  await expect(pause).not.toBeFocused();
   await expect(layer).toBeVisible();
   await expect(panel).toBeHidden();
   await expect(controls).toContainText('6 of 7 scans available.');
@@ -200,6 +200,7 @@ test('the satellite loop plays on the map at the reported location and wraps as 
     Array.from(canvas.getContext('2d')!.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data)), [
     [fraction(-156, now), (90 - 20) / 180],
     [fraction(-159.51, now), (90 - 22.23) / 180],
+    [fraction(-156, now), (90 - 12) / 180],
     [fraction(-156, now), (90 + 20) / 180],
   ]);
   expect(pixels[0][2]).toBeGreaterThan(180);
@@ -207,12 +208,21 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   expect(pixels[1][0]).toBeGreaterThan(200);
   expect(pixels[1][1]).toBeLessThan(80);
   expect(pixels[2][3]).toBe(0);
+  expect(pixels[3][3]).toBe(0);
+
+  await page.clock.setFixedTime(new Date('2026-12-23T17:34:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => downloads.length).toBe(14);
+  await expect(time).not.toHaveAttribute('datetime', paused);
+  const refreshed = await time.getAttribute('datetime');
+  await expect(resume).toBeVisible();
 
   await marker.press('Enter');
   await panel.getByRole('button', { name: 'Return to satellite loop' }).click();
   await expect(resume).toBeFocused();
-  await expect(time).toHaveAttribute('datetime', paused);
-  expect(downloads).toHaveLength(7);
+  if (!refreshed) throw new Error('Expected the refreshed scan time');
+  await expect(time).toHaveAttribute('datetime', refreshed);
+  expect(downloads).toHaveLength(14);
 
   const rolled = new Date('2026-12-23T10:24:00Z');
   await page.clock.setFixedTime(rolled);
@@ -239,7 +249,7 @@ test('missing NOAA imagery leaves the selected storm report open', async ({ page
   await page.route(feed, (route) => route.fulfill({ json: { events: [report('2026-07-10T12:00:00Z')] } }));
   await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
   await page.goto('./');
-  await page.getByRole('radio', { name: 'Storms', exact: true }).check();
+  await expect(page.locator('#storm-satellite-frame-status')).toContainText('NOAA scans unavailable');
   const marker = page.getByRole('button', { name: 'Hurricane Ada' });
   await marker.press('Enter');
   const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });

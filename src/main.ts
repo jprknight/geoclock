@@ -11,7 +11,7 @@ import { initWeatherSystems } from './weather-systems';
 
 type WeatherOverlay = 'none' | 'wind' | 'storms';
 interface Settings { lights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
-const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'none' };
+const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'storms' };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
@@ -78,7 +78,7 @@ try {
     }
     const savedOverlay = 'weatherOverlay' in stored ? stored.weatherOverlay
       : 'weather' in stored && stored.weather ? 'wind' : defaults.weatherOverlay;
-    const weatherOverlay = savedOverlay === 'clouds' ? defaults.weatherOverlay : savedOverlay;
+    const weatherOverlay = savedOverlay === 'clouds' ? 'none' : savedOverlay;
     if (weatherOverlay !== 'none' && weatherOverlay !== 'wind' && weatherOverlay !== 'storms') {
       throw new Error('Invalid saved weather overlay');
     }

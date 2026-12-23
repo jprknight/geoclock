@@ -15,7 +15,7 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
   for (const name of ['ISS', 'Lights', 'Cities']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
   await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
   await expect(page.locator('#connection')).toBeHidden();
@@ -36,7 +36,7 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await expect(page.locator('#about')).toBeVisible();
   await expect(page.locator('#connection')).toBeVisible();
   await expect(page.locator('.provenance')).toBeVisible();
-  await expect(page.locator('#storm-status')).toBeHidden();
+  await expect(page.locator('#storm-status')).toBeVisible();
   await page.locator('#auto-hide').uncheck();
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
