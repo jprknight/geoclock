@@ -8,15 +8,17 @@ import { initWorldClock } from './world-clock';
 import { loadTimezones } from './timezones';
 import { initIssLayer } from './iss';
 import { initCloudLayer } from './clouds';
+import { initWeatherSystems } from './weather-systems';
 
-interface Settings { lights: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; clouds: boolean }
-const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true, oceanRelief: true, clouds: false };
+interface Settings { lights: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; clouds: boolean; weather: boolean }
+const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true, oceanRelief: true, clouds: false, weather: false };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const oceanRelief = element<HTMLInputElement>('ocean-relief');
+const weatherToggle = element<HTMLInputElement>('weather-toggle');
 const about = element('about');
 const stormPanel = element('storm-panel');
 let timezones: Awaited<ReturnType<typeof loadTimezones>> | undefined;
@@ -65,6 +67,7 @@ try {
       || !('brightness' in stored) || typeof stored.brightness !== 'number'
       || ('oceanRelief' in stored && typeof stored.oceanRelief !== 'boolean')
       || ('clouds' in stored && typeof stored.clouds !== 'boolean')
+      || ('weather' in stored && typeof stored.weather !== 'boolean')
       || stored.brightness < 0.02 || stored.brightness > 0.3) {
       throw new Error('Invalid saved settings');
     }
@@ -74,6 +77,7 @@ try {
       brightness: stored.brightness,
       oceanRelief: 'oceanRelief' in stored ? stored.oceanRelief === true : defaults.oceanRelief,
       clouds: 'clouds' in stored ? stored.clouds === true : defaults.clouds,
+      weather: 'weather' in stored ? stored.weather === true : defaults.weather,
     };
   }
 } catch (cause) {
@@ -113,6 +117,7 @@ async function draw() {
       renderedDate = date;
       const centerLongitude = solarPosition(date).longitude;
       clouds.draw(centerLongitude, canvas.width, canvas.height, solarPosition(date).latitude, settings.brightness);
+      weatherSystems.draw(centerLongitude, canvas.width);
       timezones?.draw(centerLongitude, canvas.width, canvas.height);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
@@ -148,6 +153,7 @@ function panel(open: boolean) {
 const storms = initStormLayer(() => panel(false), wake);
 const iss = initIssLayer(notify);
 const clouds = initCloudLayer(notify);
+const weatherSystems = initWeatherSystems();
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
@@ -161,6 +167,7 @@ function updateSettingsUI() {
   autoHide.checked = settings.autoHide;
   oceanRelief.checked = settings.oceanRelief;
   element<HTMLInputElement>('clouds-toggle').checked = settings.clouds;
+  weatherToggle.checked = settings.weather;
 }
 
 function drawTextElement(
@@ -206,6 +213,11 @@ element<HTMLInputElement>('clouds-toggle').onchange = () => {
   clouds.setEnabled(settings.clouds);
   saveSettings();
 };
+weatherToggle.onchange = () => {
+  settings.weather = weatherToggle.checked;
+  weatherSystems.setEnabled(settings.weather);
+  saveSettings();
+};
 element<HTMLButtonElement>('cities-toggle').onclick = () => {
   const toggle = element<HTMLButtonElement>('cities-toggle');
   const enabled = toggle.getAttribute('aria-pressed') !== 'true';
@@ -245,6 +257,7 @@ element('screenshot').onclick = () => {
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
     ...clouds.caption,
+    ...weatherSystems.caption,
     'Date Line: Natural Earth. Time-zone lookup: Timezone Boundary Builder / OpenStreetMap contributors (ODbL).',
     ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
       ? ['ISS estimated ground track: CelesTrak / Where the ISS at? orbital elements / satellite.js.'] : []),
@@ -265,6 +278,7 @@ element('screenshot').onclick = () => {
   if (!element<HTMLCanvasElement>('cloud-layer').hidden) {
     ctx.drawImage(element<HTMLCanvasElement>('cloud-layer'), 0, stripHeight);
   }
+  weatherSystems.drawExport(ctx, canvas.width, canvas.height, scale);
   ctx.drawImage(element<HTMLCanvasElement>('date-line'), 0, stripHeight);
   if (!element<HTMLCanvasElement>('iss-track').hidden) {
     ctx.drawImage(element<HTMLCanvasElement>('iss-track'), 0, stripHeight);
@@ -416,7 +430,7 @@ document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat
     || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
     || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
-  const shortcut: Record<string, string> = { l: 'lights-toggle', c: 'clouds-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
+  const shortcut: Record<string, string> = { l: 'lights-toggle', w: 'weather-toggle', c: 'clouds-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
   const key = event.key.toLowerCase();
   const id = shortcut[key] ?? (event.code === 'Slash' && event.shiftKey ? 'about-toggle' : undefined);
   if (id) { event.preventDefault(); element(id).click(); }
@@ -455,6 +469,7 @@ cities.setEnabled(true);
 storms.setEnabled(true);
 iss.setEnabled(true);
 clouds.setEnabled(settings.clouds);
+weatherSystems.setEnabled(settings.weather);
 wake();
 void draw();
 setInterval(() => {

@@ -2,7 +2,7 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled observed layers contact NASA SatCORPS for clouds, NASA EONET for storms, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled weather systems, NASA SatCORPS for clouds, NASA EONET for tropical cyclone reports, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
@@ -16,6 +16,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
 - Named tropical cyclone markers, on by default, with reported positions, UTC timestamps, and source links.
+- Optional modeled low-pressure systems in both hemispheres, with local pressure contours and UTC analysis time.
 - Optional satellite cloud imagery with a UTC composite hour, visible stale/offline states, and a cached last image.
 - Compact controls with connection status, data credits, and storm-report status inside About.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, map overlays, and source attribution.
@@ -36,6 +37,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
+| Weather systems (off by default) | Latest usable NOAA GFS zero-hour analysis | Selected modeled lows in both hemispheres, not official storm identifications, fronts, or warnings |
 | Satellite clouds (off by default) | Latest available NASA SatCORPS global composite hour | Enhanced cold clouds from the cloud mask and 10.8 µm infrared, not a photograph or storm classification; observation times vary and missing clouds do not mean clear sky |
 | ISS marker and ground track | SGP4 estimate for the current time, with 30 minutes of past and 60 minutes of future track | Calculated from CelesTrak or Where the ISS at? orbital elements, not a live observation; uncertainty increases as elements age |
 
@@ -48,6 +50,14 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 The **Storms** layer starts enabled and checks for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select **Storms** to disable the layer and its feed requests. Open a marker or **About > Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. PNG exports include visible storm markers with NASA EONET attribution, but not the report panel. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
+
+## Weather systems
+
+Enable **About > Weather systems** or press **W**. The experimental layer is off by default, makes no weather-model requests while off, and remembers the setting. Blue **L** marks a modeled low's center and central pressure in hPa. The lines show one or two nearby isobars, not the limits of a storm. The existing named tropical cyclone reports and satellite cloud options are separate.
+
+The browser fetches mean sea-level pressure, 10 m wind components, and surface height from the [NOAA GFS one-degree analysis](https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/) via the [NOAA Open Data archive](https://registry.opendata.aws/noaa-gfs-bdp-pds/). It requests only the four needed GRIB2 fields. The global analysis covers land and ocean; the display looks for compact closed lows with cyclonic near-surface winds between 20 and 78 degrees latitude in each hemisphere. It excludes high-terrain centers, merges nearby candidates, and limits the display to six lows per hemisphere. A broad, tropical, frontal, weak, or small system can be missed; a modeled low is not necessarily a storm.
+
+The badge shows the model's UTC analysis time. GFS cycles are six hours apart and take time to publish. GeoClock checks for newer analyses every 15 minutes while enabled and visible, and keeps one processed analysis for offline use. Analyses at least 12 hours old, offline data, and failed refreshes are marked stale. PNG exports include the visible contours, low centers, and attribution.
 
 ## Satellite clouds
 
@@ -63,7 +73,7 @@ Source: [NASA SatCORPS Global Cloud Composite](https://satcorps.larc.nasa.gov/ne
 
 ## Scope and roadmap
 
-The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems. Weather animation and event types beyond tropical cyclones remain future work.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported named tropical systems; the experimental Weather systems layer shows selected modeled lows instead. Weather animation and additional event types remain future work.
 
 ## ISS
 

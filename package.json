@@ -12,11 +12,13 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",
+    "@types/d3-contour": "^3.0.6",
     "typescript": "^5.9.3",
     "vite": "^7.3.0",
     "vitest": "^4.0.16"
   },
   "dependencies": {
+    "d3-contour": "^4.0.3",
     "satellite.js": "^6.0.2"
   }
 }

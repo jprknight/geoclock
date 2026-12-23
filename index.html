@@ -16,10 +16,12 @@
           <div id="map-stage">
             <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, ocean-floor relief, and night lights"></canvas>
             <canvas id="cloud-layer" role="img" aria-label="Optional satellite cloud observations" hidden></canvas>
+            <canvas id="weather-layer" role="img" aria-label="Optional modeled low-pressure systems" hidden></canvas>
             <canvas id="date-line" aria-label="Illustrative International Date Line"></canvas>
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
             <div id="city-markers" role="group" aria-label="Major city labels" hidden></div>
+            <p id="weather-observation" hidden></p>
             <p id="cloud-observation" hidden></p>
             <div id="city-tooltip" role="tooltip" hidden>
               <time id="city-time"></time>
@@ -67,6 +69,9 @@
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
         <p>Storms is on by default and checks NASA EONET for named tropical cyclone reports. Use Storms to hide the layer and stop feed requests. Storm reports require a connection and aren't cached offline. Visible storm markers are included in saved images with source attribution; report details are not.</p>
+        <label class="check"><input id="weather-toggle" type="checkbox" aria-controls="weather-layer weather-status"> Weather systems (W)</label>
+        <p id="weather-status" role="status">Weather systems are off.</p>
+        <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. The blue L marks a selected modeled low, with central pressure in hPa and nearby pressure contours. This experimental layer covers both hemispheres outside the tropics and shows neither fronts nor warnings. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available when offline and is marked stale.</p>
         <label class="check"><input id="clouds-toggle" type="checkbox"> Satellite clouds (C)</label>
         <p id="cloud-status" role="status">Satellite clouds are off.</p>
         <p>Optional <a href="https://satcorps.larc.nasa.gov/new/products/global-cloud-composite/index.html">NASA SatCORPS Global Cloud Composite</a> combines satellite observations into hourly frames. The display uses the cloud mask and 10.8 µm infrared imagery to emphasize colder clouds; it is not a photograph or a severe-storm classification. Warm clouds and missing observations may not appear. The UTC time is the composite hour, not a simultaneous observation everywhere. Availability is checked every 15 minutes. Frames over four hours old, offline images, and failed refreshes are marked stale. Only the last good image is cached.</p>
@@ -78,7 +83,7 @@
         <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
         <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>
         <p>Move the pointer, tap, or focus a control to reveal the interface. Select the map to inspect sunlight at a location.</p>
-        <p class="shortcuts"><kbd>L</kbd> lights <kbd>C</kbd> clouds <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
+        <p class="shortcuts"><kbd>L</kbd> lights <kbd>W</kbd> weather systems <kbd>C</kbd> clouds <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
         <p>Offline operation is available after the offline-ready indicator appears. All twelve seasonal textures, night lights, and ocean relief are cached on this device. Your preferences stay in your browser.</p>
         <a href="https://github.com/jprknight/geoclock" target="_blank" rel="noopener noreferrer">Source, limitations, and data credits</a>
       </section>
