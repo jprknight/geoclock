@@ -16,6 +16,7 @@
           <div id="map-stage">
             <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, ocean-floor relief, and night lights"></canvas>
             <canvas id="weather-layer" role="img" aria-label="Optional modeled low-pressure systems" hidden></canvas>
+            <canvas id="storm-satellite-image" role="img" aria-label="Infrared satellite imagery aligned with the map around the selected cyclone" hidden></canvas>
             <canvas id="date-line" aria-label="Illustrative International Date Line"></canvas>
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <canvas id="storm-track" aria-hidden="true" hidden></canvas>
@@ -24,6 +25,15 @@
             <div id="weather-info">
               <p id="weather-observation" hidden></p>
               <p id="weather-legend" aria-label="Modeled wind speed in knots: green 20 to 33, yellow 34 to 47, orange 48 to 63, red 64 and above. Below 20 is transparent." hidden><span>Wind kt</span> <span class="wind-green">20</span> <span class="wind-yellow">34</span> <span class="wind-orange">48</span> <span class="wind-red">64+</span></p>
+            </div>
+            <div id="storm-satellite-controls" role="group" aria-label="Cyclone satellite playback" hidden>
+              <span>NOAA GOES-West infrared</span>
+              <span>Scan: <time id="storm-satellite-time"></time></span>
+              <span id="storm-satellite-frame-status"></span>
+              <div>
+                <button type="button" id="storm-satellite-playback">Pause</button>
+                <button type="button" id="storm-satellite-close" aria-label="Stop satellite loop">Stop</button>
+              </div>
             </div>
             <div class="layer-controls" role="group" aria-label="Map layers">
               <fieldset>
@@ -70,12 +80,8 @@
         <p id="storm-panel-status"></p>
         <ul id="storm-reports"></ul>
         <div id="storm-satellite" hidden>
-          <button type="button" id="storm-satellite-toggle">Play satellite loop</button>
+          <button type="button" id="storm-satellite-toggle" aria-controls="storm-satellite-image storm-satellite-controls">Play satellite loop</button>
           <p id="storm-satellite-status" role="status"></p>
-          <figure id="storm-satellite-figure" hidden>
-            <canvas id="storm-satellite-image" role="img" aria-label="Infrared satellite imagery cropped around the reported cyclone location"></canvas>
-            <figcaption><time id="storm-satellite-time"></time><br>NOAA GOES-West infrared (Band 13). Colors show cloud-top temperatures, not rain or wind.</figcaption>
-          </figure>
         </div>
         <p>NASA EONET may be delayed or incomplete. The track connects reported positions from the last 48 hours; it does not show the exact path between reports, a storm footprint, or a forecast. For official advisories, see the <a href="https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs" target="_blank" rel="noopener noreferrer">WMO's regional centers</a>.</p>
       </section>
@@ -88,7 +94,7 @@
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
-        <p>Weather starts off. Choose Wind or Storms on the right, or select None to hide weather and stop feed requests. Select a storm marker to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline.</p>
+        <p>Weather starts off. Choose Wind or Storms on the right, or select None to hide weather and stop feed requests. Select a storm marker to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. Where available, the NOAA Band 13 infrared satellite loop shows cloud-top temperatures, not rain or wind.</p>
         <p id="weather-status" role="status">Weather systems are off.</p>
         <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. Colors show modeled 10 m wind speeds globally, not gusts: green 20–33, yellow 34–47, orange 48–63, red 64+ knots. Winds below 20 knots are unshaded. The blue L marks a selected modeled low and its central pressure in hPa; these markers exclude the tropics. Strong winds can occur outside lows and do not alone identify a storm. This experimental display is not a warning or a forecast. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available offline and is marked stale.</p>
         <p>The ISS marker and yellow dotted ground track are estimates from <a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements</a>, with <a href="https://wheretheiss.at/w/developer">Where the ISS at?</a> as a fallback, not live observations. The line covers the previous 30 and next 60 minutes. Elements older than three days are not displayed.</p>

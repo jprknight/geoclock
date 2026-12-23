@@ -109,7 +109,7 @@ export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, 
     displayCity({ latitude, longitude, timeZone, city: 'Approximate time zone' }, x, y);
   };
   map.addEventListener('pointermove', (event) => {
-    if (event.target instanceof Element && event.target.closest('.chrome, .layer-controls')) {
+    if (event.target instanceof Element && event.target.closest('.chrome, .layer-controls, #storm-satellite-controls')) {
       hideTooltip();
       return;
     }
@@ -117,7 +117,7 @@ export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, 
       && !(event.target instanceof Element && event.target.closest('.city-marker'))) showTooltip(event);
   });
   map.addEventListener('pointerdown', (event) => {
-    if (event.target instanceof Element && event.target.closest('.chrome, .layer-controls')) {
+    if (event.target instanceof Element && event.target.closest('.chrome, .layer-controls, #storm-satellite-controls')) {
       hideTooltip();
       return;
     }

@@ -132,22 +132,26 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   await expect(page.getByRole('button', { name: 'Hurricane Ada' })).toBeVisible();
 });
 
-test('the selected GOES-West cyclone loads a bounded, timestamped loop on demand', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-12-23T16:34:00Z') });
+test('the satellite loop plays on the map at the reported location and wraps as the map rolls', async ({ page }) => {
+  const now = new Date('2026-12-23T16:34:00Z');
+  await page.clock.install({ time: now });
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 678;
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#5696d3';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Kauai's north coast in the NOAA 678 x 678 full-disk product.
+    ctx.fillStyle = '#f52222';
+    ctx.fillRect(198, 189, 8, 8);
     return canvas.toDataURL('image/jpeg').split(',')[1];
   });
   await page.route(feed, (route) => route.fulfill({ json: { events: [{
     ...report('2026-12-23T06:00:00Z'),
     title: 'Tropical Cyclone 08P',
     geometry: [
-      { type: 'Point', coordinates: [-148.6, -12.5], date: '2026-12-23T06:00:00Z' },
-      { type: 'Point', coordinates: [-148.2, -12], date: '2026-12-23T00:00:00Z' },
+      { type: 'Point', coordinates: [-156, 20], date: '2026-12-23T06:00:00Z' },
+      { type: 'Point', coordinates: [-156.4, 19.5], date: '2026-12-23T00:00:00Z' },
     ],
   }] } }));
   const downloads: string[] = [];
@@ -158,27 +162,94 @@ test('the selected GOES-West cyclone loads a bounded, timestamped loop on demand
     return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(image, 'base64') });
   });
   await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
   await page.getByRole('radio', { name: 'Storms', exact: true }).check();
-  await page.getByRole('button', { name: 'Tropical Cyclone 08P' }).press('Enter');
+  const marker = page.getByRole('button', { name: 'Tropical Cyclone 08P' });
+  await marker.press('Enter');
   const track = page.locator('#storm-track');
+  const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
+  const layer = page.locator('#storm-satellite-image');
+  const controls = page.getByRole('group', { name: 'Cyclone satellite playback' });
   await expect(track).toBeVisible();
+  await expect(layer).toBeHidden();
   expect(downloads).toEqual([]);
-  await page.getByRole('button', { name: 'Play satellite loop' }).click();
-  const pause = page.getByRole('button', { name: 'Pause satellite loop' });
-  await expect(pause).toBeVisible();
-  await expect(page.locator('#storm-satellite-figure')).toBeVisible();
-  await expect(page.locator('#storm-satellite-status')).toContainText('6 frames');
+  await panel.getByRole('button', { name: 'Play satellite loop' }).click();
+  const pause = controls.getByRole('button', { name: 'Pause satellite loop' });
+  const resume = controls.getByRole('button', { name: 'Resume satellite loop' });
+  await expect(pause).toBeFocused();
+  await expect(layer).toBeVisible();
+  await expect(panel).toBeHidden();
+  await expect(controls).toContainText('6 of 7 scans available.');
+  await expect(controls).toContainText('NOAA GOES-West infrared');
   await expect(track).toBeVisible();
+  await expect(marker).toHaveAttribute('aria-current', 'true');
   expect(downloads).toHaveLength(7);
   expect(downloads.at(-1)).toContain('20263571610_GOES18-ABI-FD-13-678x678.jpg');
   const time = page.locator('#storm-satellite-time');
   const first = await time.getAttribute('datetime');
-  await expect(time).not.toHaveAttribute('datetime', first!);
+  if (!first) throw new Error('Expected the first displayed scan time');
+  await expect(time).not.toHaveAttribute('datetime', first);
   await pause.click();
   const paused = await time.getAttribute('datetime');
+  if (!paused) throw new Error('Expected the paused scan time');
   await page.clock.runFor(1000);
-  await expect(time).toHaveAttribute('datetime', paused!);
-  await page.keyboard.press('Escape');
+  await expect(time).toHaveAttribute('datetime', paused);
+
+  const fraction = (longitude: number, date: Date) => mapFractionAtLongitude(longitude, solarPosition(date).longitude);
+  const pixels = await layer.evaluate((canvas: HTMLCanvasElement, points) => points.map(([x, y]) =>
+    Array.from(canvas.getContext('2d')!.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data)), [
+    [fraction(-156, now), (90 - 20) / 180],
+    [fraction(-159.51, now), (90 - 22.23) / 180],
+    [fraction(-156, now), (90 + 20) / 180],
+  ]);
+  expect(pixels[0][2]).toBeGreaterThan(180);
+  expect(pixels[0][3]).toBe(255);
+  expect(pixels[1][0]).toBeGreaterThan(200);
+  expect(pixels[1][1]).toBeLessThan(80);
+  expect(pixels[2][3]).toBe(0);
+
+  await marker.press('Enter');
+  await panel.getByRole('button', { name: 'Return to satellite loop' }).click();
+  await expect(resume).toBeFocused();
+  await expect(time).toHaveAttribute('datetime', paused);
+  expect(downloads).toHaveLength(7);
+
+  const rolled = new Date('2026-12-23T10:24:00Z');
+  await page.clock.setFixedTime(rolled);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(async () => marker.evaluate((button) => parseFloat(button.style.left)))
+    .toBeCloseTo(fraction(-156, rolled) * 100, 1);
+  expect(await layer.evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!;
+    const y = Math.floor(canvas.height * (90 - 20) / 180);
+    return [1, Math.floor(canvas.width / 2), canvas.width - 2].map((x) => ctx.getImageData(x, y, 1, 1).data[3]);
+  })).toEqual([255, 0, 255]);
+  const stop = controls.getByRole('button', { name: 'Stop satellite loop' });
+  await expect(stop).toBeInViewport();
+  await stop.click();
+  await expect(marker).toBeFocused();
   await expect(track).toBeHidden();
-  await expect(page.locator('#storm-satellite-figure')).toBeHidden();
+  await expect(layer).toBeHidden();
+  await expect(controls).toBeHidden();
+});
+
+test('missing NOAA imagery leaves the selected storm report open', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-07-10T17:00:00Z'));
+  await page.route(feed, (route) => route.fulfill({ json: { events: [report('2026-07-10T12:00:00Z')] } }));
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
+  await page.goto('./');
+  await page.getByRole('radio', { name: 'Storms', exact: true }).check();
+  const marker = page.getByRole('button', { name: 'Hurricane Ada' });
+  await marker.press('Enter');
+  const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
+  const play = panel.getByRole('button', { name: 'Play satellite loop' });
+  await play.click();
+  await expect(panel.getByRole('status')).toContainText('NOAA satellite loop unavailable');
+  await expect(play).toBeEnabled();
+  await expect(marker).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#storm-satellite-image')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(marker).toBeFocused();
 });

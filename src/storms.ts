@@ -47,8 +47,9 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   const close = element<HTMLButtonElement>('storm-close');
   const panelStatus = element('storm-panel-status');
   const list = element('storm-reports');
-  const satellite = initStormSatellite();
+  const satellite = initStormSatellite(hideReport, () => closePanel());
   const satellitePlayer = element('storm-satellite');
+  const satelliteControls = element('storm-satellite-controls');
   let enabled = false;
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -88,13 +89,17 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     });
   }
 
-  function closePanel(restoreFocus = true): boolean {
-    if (panel.hidden) return false;
+  function hideReport() {
     panel.hidden = true;
-    selectStorm();
     reportsButton.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
     onPanelChange();
+  }
+
+  function closePanel(restoreFocus = true): boolean {
+    if (panel.hidden && !satellite.active) return false;
+    selectStorm();
+    hideReport();
+    if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
     return true;
   }
 
@@ -123,6 +128,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     const active = document.activeElement;
     const markerHadFocus = overlay.contains(active);
     const reportHadFocus = list.contains(active);
+    const playbackHadFocus = satelliteControls.contains(active);
     overlay.replaceChildren();
     list.replaceChildren();
     for (const storm of storms) {
@@ -177,7 +183,9 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       if (active instanceof HTMLElement && satellitePlayer.contains(active) && !satellitePlayer.hidden) active.focus();
       else close.focus();
     }
-    if (markerHadFocus) toggle.focus();
+    if (markerHadFocus || (playbackHadFocus && !satellite.active)) {
+      (panel.hidden ? toggle : close).focus();
+    }
   }
 
   function cancelRefresh() {
@@ -251,6 +259,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     setEnabled,
     draw(longitude: number, width: number, height: number) {
       centerLongitude = longitude;
+      satellite.draw(longitude, width);
       if (track.width !== width || track.height !== height) {
         track.width = width;
         track.height = height;

@@ -49,7 +49,7 @@ Select **Storms** on the right to check for named and numbered tropical storms, 
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
-For storms within GOES-West coverage, **Play satellite loop** in the selected report loads up to seven recent [NOAA Band 13 infrared frames](https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?sat=G18&band=13&length=12) sampled 20 minutes apart. The inset crops around the last reported position and shows each frame's UTC time; the main map retains the reported track. The loop is opt-in and does not download frames until played. Infrared colors depict cloud-top temperatures, not rainfall, winds, or forecasts.
+For storms within GOES-West coverage, **Play satellite loop** in the selected report loads up to seven recent [NOAA Band 13 infrared frames](https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?sat=G18&band=13&length=12) sampled 20 minutes apart. Once loaded, the report closes and the frames play directly on the Earth map in a region around the last reported position, beneath the marker and track. The player shows each frame's observation time in UTC and has Pause and Stop controls. The loop does not download frames until played. Infrared colors depict cloud-top temperatures, not rainfall, winds, or forecasts, and the edge of the imagery does not indicate the edge of the storm.
 
 ## Weather systems
 
