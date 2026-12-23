@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mockIss } from './fixtures';
 
@@ -16,7 +16,13 @@ const report = (date: string) => ({
   sources: [{ id: 'NOAA_NHC', url: 'https://www.nhc.noaa.gov/' }],
 });
 
-test('storms start on and markers open source-attributed details at the reported location', async ({ page }) => {
+async function openReports(page: Page) {
+  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await page.getByRole('button', { name: 'Storm reports', exact: true }).click();
+  return page.getByRole('region', { name: 'Tropical cyclone reports' });
+}
+
+test('storms start on and their source-attributed reports are available without map markers', async ({ page }) => {
   const now = '2026-07-10T17:00:00Z';
   await page.clock.setFixedTime(new Date(now));
   let requests = 0;
@@ -35,36 +41,23 @@ test('storms start on and markers open source-attributed details at the reported
   await expect(page.locator('#storm-status')).toBeHidden();
   expect(requests).toBe(1);
 
-  const marker = page.getByRole('button', { name: 'Hurricane Ada' });
-  const map = await page.locator('#earth').boundingBox();
-  const markerBox = await marker.boundingBox();
-  if (!map || !markerBox) throw new Error('Expected map and marker to be visible');
-  const subsolar = solarPosition(new Date(now));
-  const markerX = map.x + mapFractionAtLongitude(-90, subsolar.longitude) * map.width;
-  expect(markerBox.x + markerBox.width / 2).toBeCloseTo(markerX, 0);
-  expect(markerBox.y + markerBox.height / 2).toBeCloseTo(map.y + map.height / 3, 0);
-
-  await marker.focus();
-  await page.keyboard.press('Enter');
-  const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
-  await expect(panel.getByRole('heading', { name: 'Hurricane Ada' })).toBeFocused();
+  await expect(page.locator('#storm-image-details')).toBeHidden();
+  await page.setViewportSize({ width: 844, height: 300 });
+  const panel = await openReports(page);
+  const close = panel.getByRole('button', { name: 'Close storm reports' });
+  await expect(page.locator('#about')).toBeHidden();
+  await expect(close).toBeInViewport();
+  await expect(close).toBeFocused();
+  await expect(panel.getByRole('heading', { name: 'Hurricane Ada' })).toBeVisible();
   await expect(panel).toContainText('10 Jul 2026, 12:00 UTC');
   await expect(panel).toContainText('Latitude 30.0');
   await expect(page.locator('#storm-track')).toBeHidden();
   await expect(panel.getByRole('link', { name: 'NOAA National Hurricane Center' })).toHaveAttribute('href', 'https://www.nhc.noaa.gov/');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(marker).toBeFocused();
-  await page.setViewportSize({ width: 844, height: 300 });
-  await page.getByRole('button', { name: 'About', exact: true }).click();
-  await page.getByRole('button', { name: 'Storm reports', exact: true }).click();
-  await expect(page.locator('#about')).toBeHidden();
-  await expect(panel.getByRole('button', { name: 'Close storm reports' })).toBeInViewport();
-  await panel.getByRole('button', { name: 'Close storm reports' }).click();
   await expect(toggle).toBeFocused();
   await none.check();
   await expect(toggle).not.toBeChecked();
-  await expect(marker).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(requests).toBe(1);
   await page.reload();
@@ -87,12 +80,12 @@ test('a numbered cyclone shows its reported track on selection and wraps at the 
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await page.getByRole('radio', { name: 'Storms', exact: true }).check();
-  const marker = page.getByRole('button', { name: 'Tropical Cyclone 08P' });
+  const panel = await openReports(page);
   const track = page.locator('#storm-track');
-  await expect(marker).toBeVisible();
+  const show = panel.getByRole('button', { name: 'Show on map: Tropical Cyclone 08P' });
   await expect(track).toBeHidden();
-  await marker.press('Enter');
-  await expect(marker).toHaveAttribute('aria-current', 'true');
+  await show.press('Enter');
+  await expect(show).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('10 Jul 2026, 06:00 UTC')).toBeVisible();
   await expect(track).toBeVisible();
   expect(await track.evaluate((canvas: HTMLCanvasElement) => {
@@ -103,7 +96,7 @@ test('a numbered cyclone shows its reported track on selection and wraps at the 
   })).toEqual([true, false, true]);
   await page.keyboard.press('Escape');
   await expect(track).toBeHidden();
-  await expect(marker).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
 });
 
 test('storms distinguish unavailable, empty, and out-of-date reports', async ({ page, context }) => {
@@ -132,10 +125,10 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   await expect(status).toHaveText('Storm reports unavailable offline.');
   response = { json: { events: [report('2026-07-10T12:00:00Z')] } };
   await context.setOffline(false);
-  await expect(page.getByRole('button', { name: 'Hurricane Ada' })).toBeVisible();
+  await expect(status).toContainText('1 tropical cyclone');
 });
 
-test('the satellite loop plays on the map at the reported location and wraps as the map rolls', async ({ page }) => {
+test('the satellite loop loads without a dot and wraps as the map rolls', async ({ page }) => {
   const now = new Date('2026-12-23T16:34:00Z');
   await page.clock.install({ time: now });
   const image = await page.evaluate(() => {
@@ -160,19 +153,30 @@ test('the satellite loop plays on the map at the reported location and wraps as 
     ],
   }] } }));
   const downloads: string[] = [];
-  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => {
+  let releaseFirstFrame: () => void = () => {};
+  const firstFrameGate = new Promise<void>((resolve) => { releaseFirstFrame = resolve; });
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', async (route) => {
     const url = route.request().url();
     downloads.push(url);
+    if (downloads.length === 1) await firstFrameGate;
     if (url.includes('20263571430_')) return route.fulfill({ status: 404 });
     return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(image, 'base64') });
   });
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  const marker = page.getByRole('button', { name: 'Tropical Cyclone 08P' });
+  const imageDetails = page.getByRole('button', { name: 'Open report for Tropical Cyclone 08P' });
   const track = page.locator('#storm-track');
   const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
   const layer = page.locator('#storm-satellite-image');
   const controls = page.getByRole('group', { name: 'Cyclone satellite playback' });
+  try {
+    await expect(controls).toContainText('Loading NOAA scans');
+    await expect(page.locator('#storm-image-details')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Tropical Cyclone 08P', exact: true })).toHaveCount(0);
+    await expect(layer).toBeHidden();
+  } finally {
+    releaseFirstFrame();
+  }
   const pause = controls.getByRole('button', { name: 'Pause satellite loop' });
   const resume = controls.getByRole('button', { name: 'Resume satellite loop' });
   await expect(pause).toBeEnabled();
@@ -182,7 +186,8 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   await expect(controls).toContainText('6 of 7 scans available.');
   await expect(controls).toContainText('NOAA GOES-West infrared');
   await expect(track).toBeVisible();
-  await expect(marker).toHaveAttribute('aria-current', 'true');
+  await expect(imageDetails).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await imageDetails.evaluate((button) => getComputedStyle(button, '::before').content)).toBe('none');
   expect(downloads).toHaveLength(7);
   expect(downloads.at(-1)).toContain('20263571610_GOES18-ABI-FD-13-678x678.jpg');
   const time = page.locator('#storm-satellite-time');
@@ -217,7 +222,8 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   const refreshed = await time.getAttribute('datetime');
   await expect(resume).toBeVisible();
 
-  await marker.press('Enter');
+  await imageDetails.press('Enter');
+  await expect(panel.getByRole('heading', { name: 'Tropical Cyclone 08P' })).toBeFocused();
   await panel.getByRole('button', { name: 'Return to satellite loop' }).click();
   await expect(resume).toBeFocused();
   if (!refreshed) throw new Error('Expected the refreshed scan time');
@@ -228,7 +234,7 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   await page.clock.setFixedTime(rolled);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(async () => marker.evaluate((button) => parseFloat(button.style.left)))
+  await expect.poll(async () => imageDetails.evaluate((button) => parseFloat(button.style.left)))
     .toBeCloseTo(fraction(-156, rolled) * 100, 1);
   expect(await layer.evaluate((canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext('2d')!;
@@ -238,7 +244,7 @@ test('the satellite loop plays on the map at the reported location and wraps as 
   const stop = controls.getByRole('button', { name: 'Stop satellite loop' });
   await expect(stop).toBeInViewport();
   await stop.click();
-  await expect(marker).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
   await expect(track).toBeHidden();
   await expect(layer).toBeHidden();
   await expect(controls).toBeHidden();
@@ -250,16 +256,15 @@ test('missing NOAA imagery leaves the selected storm report open', async ({ page
   await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
   await page.goto('./');
   await expect(page.locator('#storm-satellite-frame-status')).toContainText('NOAA scans unavailable');
-  const marker = page.getByRole('button', { name: 'Hurricane Ada' });
-  await marker.press('Enter');
-  const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });
+  await expect(page.locator('#storm-image-details')).toBeHidden();
+  const panel = await openReports(page);
   const play = panel.getByRole('button', { name: 'Play satellite loop' });
   await play.click();
   await expect(panel.getByRole('status')).toContainText('NOAA satellite loop unavailable');
   await expect(play).toBeEnabled();
-  await expect(marker).toHaveAttribute('aria-current', 'true');
+  await expect(panel.getByRole('button', { name: 'Show on map: Hurricane Ada' })).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('#storm-satellite-image')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(marker).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
 });

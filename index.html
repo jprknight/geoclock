@@ -20,7 +20,7 @@
             <canvas id="date-line" aria-label="Illustrative International Date Line"></canvas>
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <canvas id="storm-track" aria-hidden="true" hidden></canvas>
-            <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
+            <button type="button" id="storm-image-details" aria-controls="storm-panel" hidden></button>
             <div id="city-markers" role="group" aria-label="Major city labels" hidden></div>
             <div id="weather-info">
               <p id="weather-observation" hidden></p>
@@ -40,7 +40,7 @@
                 <legend>Weather</legend>
                 <label><input id="weather-none" type="radio" name="weather-overlay"> None</label>
                 <label><input id="weather-toggle" type="radio" name="weather-overlay" aria-controls="weather-layer" title="Wind (W)"> Wind</label>
-                <label><input id="storms-toggle" type="radio" name="weather-overlay" aria-controls="storm-markers storm-footer" checked> Storms</label>
+                <label><input id="storms-toggle" type="radio" name="weather-overlay" aria-controls="storm-satellite-image storm-track storm-footer" checked> Storms</label>
               </fieldset>
               <fieldset>
                 <legend>Display</legend>
@@ -94,7 +94,7 @@
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
-        <p>Storms start on unless another weather setting was saved. Select None to hide weather and stop feed requests. Select a storm marker to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. The NOAA Band 13 infrared loop shows cloud-top temperatures, not rain or wind. Its approximate cloud mask may include unrelated clouds or omit parts of the storm; it is not a storm boundary.</p>
+        <p>Storms start on unless another weather setting was saved. Select None to hide weather and stop feed requests. Select the storm imagery or open Storm reports to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. The NOAA Band 13 infrared loop shows cloud-top temperatures, not rain or wind. Its approximate cloud mask may include unrelated clouds or omit parts of the storm; it is not a storm boundary.</p>
         <p id="weather-status" role="status">Weather systems are off.</p>
         <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. Colors show modeled 10 m wind speeds globally, not gusts: green 20–33, yellow 34–47, orange 48–63, red 64+ knots. Winds below 20 knots are unshaded. The blue L marks a selected modeled low and its central pressure in hPa; these markers exclude the tropics. Strong winds can occur outside lows and do not alone identify a storm. This experimental display is not a warning or a forecast. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available offline and is marked stale.</p>
         <p>The ISS marker and yellow dotted ground track are estimates from <a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements</a>, with <a href="https://wheretheiss.at/w/developer">Where the ISS at?</a> as a fallback, not live observations. The line covers the previous 30 and next 60 minutes. Elements older than three days are not displayed.</p>

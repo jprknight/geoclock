@@ -36,7 +36,7 @@ function reportTime(reportedAt: number): HTMLTimeElement {
 
 export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void) {
   const toggle = element<HTMLInputElement>('storms-toggle');
-  const overlay = element('storm-markers');
+  const imageDetails = element<HTMLButtonElement>('storm-image-details');
   const track = element<HTMLCanvasElement>('storm-track');
   const context = track.getContext('2d');
   if (!context) throw new Error('A canvas is unavailable for tropical cyclone tracks.');
@@ -78,17 +78,21 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     selectedStormId = id;
     const selected = visibleStorms.find((storm) => storm.id === id);
     satellite.select(selected, selected ? element(`storm-satellite-${selected.id}`) : undefined);
-    overlay.querySelectorAll('.storm-marker').forEach((marker, index) => {
-      if (visibleStorms[index].id === id) marker.setAttribute('aria-current', 'true');
-      else marker.removeAttribute('aria-current');
-    });
+    imageDetails.hidden = !selected;
+    if (selected) {
+      imageDetails.setAttribute('aria-label', `Open report for ${selected.title}`);
+      imageDetails.style.top = `${(90 - selected.latitude) / 180 * 100}%`;
+      reposition(selected);
+    }
+    for (const button of list.querySelectorAll<HTMLButtonElement>('button[data-show-storm]')) {
+      if (button.dataset.showStorm === id) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
     drawTrack();
   }
 
-  function reposition() {
-    overlay.querySelectorAll<HTMLButtonElement>('.storm-marker').forEach((marker, index) => {
-      marker.style.left = `${mapFractionAtLongitude(visibleStorms[index].longitude, centerLongitude) * 100}%`;
-    });
+  function reposition(storm = visibleStorms.find(({ id }) => id === selectedStormId)) {
+    if (storm) imageDetails.style.left = `${mapFractionAtLongitude(storm.longitude, centerLongitude) * 100}%`;
   }
 
   function hideReport() {
@@ -105,16 +109,20 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     return true;
   }
 
-  function openPanel(trigger: HTMLButtonElement, heading?: HTMLHeadingElement, stormId?: string) {
+  function selectFromReport(stormId: string) {
+    satelliteStopped = false;
+    selectStorm(stormId);
+    const history = element(`storm-report-${stormId}`).querySelector('details');
+    if (history) history.open = true;
+  }
+
+  function openPanel(trigger: HTMLButtonElement, stormId?: string) {
     beforeOpen();
     returnFocus = trigger;
     panel.hidden = false;
-    if (stormId) {
-      satelliteStopped = false;
-      selectStorm(stormId);
-    }
+    if (stormId) selectFromReport(stormId);
     reportsButton.setAttribute('aria-expanded', 'true');
-    (heading ?? close).focus();
+    (stormId ? element(`storm-report-title-${stormId}`) : close).focus();
     onPanelChange();
   }
 
@@ -135,16 +143,15 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     if (rendered === version) return;
     rendered = version;
     visibleStorms = storms;
-    overlay.hidden = storms.length === 0;
     const active = document.activeElement;
-    const markerHadFocus = overlay.contains(active);
     const reportHadFocus = list.contains(active);
     const playbackHadFocus = satelliteControls.contains(active);
-    overlay.replaceChildren();
     list.replaceChildren();
     for (const storm of storms) {
       const item = document.createElement('li');
+      item.id = `storm-report-${storm.id}`;
       const heading = document.createElement('h3');
+      heading.id = `storm-report-title-${storm.id}`;
       heading.textContent = storm.title;
       heading.tabIndex = -1;
       const details = document.createElement('p');
@@ -156,10 +163,19 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       for (const { label, url } of storm.sources) links.append(sourceLink(label, url));
       const satelliteSlot = document.createElement('div');
       satelliteSlot.id = `storm-satellite-${storm.id}`;
-      item.append(heading, details, satelliteSlot, links);
-      let history: HTMLDetailsElement | undefined;
+      item.append(heading, details);
+      if (storm.track.length > 1 || coversGoesWestRegion(storm.latitude, storm.longitude)) {
+        const show = document.createElement('button');
+        show.type = 'button';
+        show.textContent = 'Show on map';
+        show.dataset.showStorm = storm.id;
+        show.setAttribute('aria-label', `Show on map: ${storm.title}`);
+        show.onclick = () => selectFromReport(storm.id);
+        item.append(show);
+      }
+      item.append(satelliteSlot, links);
       if (storm.track.length > 1) {
-        history = document.createElement('details');
+        const history = document.createElement('details');
         history.open = storm.id === selectedStormId;
         const summary = document.createElement('summary');
         summary.textContent = 'Earlier reported positions';
@@ -173,21 +189,6 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
         item.append(history);
       }
       list.append(item);
-
-      const marker = document.createElement('button');
-      marker.type = 'button';
-      marker.className = 'storm-marker';
-      marker.style.left = `${mapFractionAtLongitude(storm.longitude, centerLongitude) * 100}%`;
-      marker.style.top = `${(90 - storm.latitude) / 180 * 100}%`;
-      marker.setAttribute('aria-label', storm.title);
-      marker.setAttribute('aria-controls', panel.id);
-      marker.title = storm.title;
-      marker.onclick = () => {
-        if (history) history.open = true;
-        openPanel(marker, heading, storm.id);
-      };
-      overlay.append(marker);
-      if (storm.id === selectedStormId) returnFocus = marker;
     }
     const selected = storms.find(({ id }) => id === selectedStormId);
     const automatic = !satelliteStopped && !selected
@@ -197,7 +198,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       if (active instanceof HTMLElement && satellitePlayer.contains(active) && !satellitePlayer.hidden) active.focus();
       else close.focus();
     }
-    if (markerHadFocus || (playbackHadFocus && !satellite.active)) {
+    if ((active === imageDetails && !imageDetails.getClientRects().length) || (playbackHadFocus && !satellite.active)) {
       (panel.hidden ? toggle : close).focus();
     }
   }
@@ -258,6 +259,9 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     }
   }
   reportsButton.onclick = () => openPanel(reportsButton);
+  imageDetails.onclick = () => {
+    if (selectedStormId) openPanel(imageDetails, selectedStormId);
+  };
   close.onclick = () => closePanel();
   window.addEventListener('online', () => { void refresh(); });
   window.addEventListener('offline', () => {

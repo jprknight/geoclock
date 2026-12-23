@@ -37,13 +37,9 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #weather-observation[data-stale="true"] { color: #e8bc78; }
 #date-line { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#storm-markers { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
 #storm-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.storm-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; }
-.storm-marker::before { content: ""; width: 10px; height: 10px; border: 1px solid #fff1cc; border-radius: 50%; background: #e8a657; box-shadow: 0 0 0 2px #080e18; }
-.storm-marker[aria-current="true"]::before { box-shadow: 0 0 0 2px #080e18, 0 0 0 3px #ffd09b; }
-#storm-satellite-image:not([hidden]) ~ #storm-markers .storm-marker[aria-current="true"]::before { background: transparent; box-shadow: 0 0 0 1px #080e18; }
-.storm-marker:hover, .storm-marker:focus-visible { background: #080e18a8; }
+#storm-image-details { position: absolute; z-index: 2; transform: translate(-50%, -50%); width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: none; }
+#storm-satellite-image[hidden] ~ #storm-image-details { display: none; }
 #city-markers { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
 .city-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 10px; height: 10px; padding: 0; border: 0; background: none; pointer-events: auto; }
 .city-marker:hover { background: none; }
