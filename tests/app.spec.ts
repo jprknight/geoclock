@@ -15,14 +15,14 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#storms-toggle')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#cities-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
+  for (const name of ['ISS', 'Lights', 'Cities']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
   await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
   await expect(page.locator('#connection')).toBeHidden();
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Map controls' }))
-    .toHaveText('Lights Storms Cities Save image Fullscreen About');
+    .toHaveText('Save image Fullscreen About');
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
   await expect(page.locator('#utc-time')).toContainText('UTC');
@@ -31,16 +31,16 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('#about')).toBeHidden();
   await page.keyboard.press('Escape');
   await page.keyboard.press('l');
-  await expect(page.locator('#lights-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#lights-toggle')).not.toBeChecked();
   await page.keyboard.press('Shift+/');
   await expect(page.locator('#about')).toBeVisible();
   await expect(page.locator('#connection')).toBeVisible();
   await expect(page.locator('.provenance')).toBeVisible();
-  await expect(page.locator('#storm-status')).toBeVisible();
+  await expect(page.locator('#storm-status')).toBeHidden();
   await page.locator('#auto-hide').uncheck();
   await page.reload();
   await expect(page.locator('#loading')).toBeHidden();
-  await expect(page.locator('#lights-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#lights-toggle')).not.toBeChecked();
   await page.keyboard.press('?');
   await expect(page.locator('#auto-hide')).not.toBeChecked();
   await page.keyboard.press('Escape');
@@ -67,6 +67,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('#earth')).toBeInViewport();
+  await expect(page.getByRole('group', { name: 'Map layers' })).toBeInViewport({ ratio: 1 });
   expect(errors).toEqual([]);
 });
 
@@ -298,8 +299,10 @@ test('the complete 2:1 map fills available space and centers the controls in the
   if (!visibleMap) throw new Error('Expected the map to be visible before hiding controls');
   await page.evaluate(() => document.body.classList.add('idle'));
   await expect(page.locator('.chrome')).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Map layers' })).toBeHidden();
   expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
   await page.mouse.move(30, 30);
   await expect(page.locator('.chrome')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Map layers' })).toBeVisible();
   expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
 });

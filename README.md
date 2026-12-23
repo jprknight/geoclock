@@ -10,15 +10,15 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - WebGL 2 Earth rendering that adapts its quality profile to the display and measured GPU time, up to 3840 x 1920; Canvas 2D remains available as a 1440 x 720 fallback.
 - A moving, sun-centered map with a dashed white International Date Line and local and UTC clocks.
 - Hover or tap the map for the approximate time zone's local civil time, DST, and date.
-- The estimated ISS position and a dotted yellow ground track for the preceding 30 and following 60 minutes, switchable in About.
+- The estimated ISS position and a dotted yellow ground track for the preceding 30 and following 60 minutes.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
-- Optional city lights, adjustable nighttime brightness, locally remembered settings.
+- Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
-- Named tropical cyclone markers, on by default, with reported positions, UTC timestamps, and source links.
+- Optional named tropical cyclone markers with reported positions, UTC timestamps, and source links.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Optional satellite cloud imagery with a UTC composite hour, visible stale/offline states, and a cached last image.
-- Compact controls with connection status, data credits, and storm-report status inside About.
+- Right-side controls with one weather layer at a time (None by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
@@ -47,13 +47,13 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 ## Storms
 
-The **Storms** layer starts enabled and checks for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select **Storms** to disable the layer and its feed requests. Open a marker or **About > Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
+Select **Storms** on the right to check for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select **None** or another weather layer to disable the storm layer and its feed requests. Open a marker or **About > Storm reports** for the UTC position time and source links. The layer uses open Severe Storms records with tropical cyclone names and plottable positions; it excludes numbered systems and positions older than 48 hours. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. PNG exports include visible storm markers with NASA EONET attribution, but not the report panel. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
 ## Weather systems
 
-Enable **About > Weather systems** or press **W**. The experimental layer is off by default, makes no weather-model requests while off, and remembers the setting. Global modeled 10 m wind speeds are colored green (20–33 knots), yellow (34–47), orange (48–63), and red (64+); winds below 20 knots are unshaded. The colors are a visualization of speed, not an official warning scale or storm classification. Strong winds can occur outside a selected low. The blue **L** marks a selected modeled low's center and central pressure in hPa. The existing named tropical cyclone reports and satellite cloud options are separate.
+Select **Wind** on the right or press **W**. The experimental layer is off by default and makes no weather-model requests while off. Global modeled 10 m wind speeds are colored green (20–33 knots), yellow (34–47), orange (48–63), and red (64+); winds below 20 knots are unshaded. The colors are a visualization of speed, not an official warning scale or storm classification. Strong winds can occur outside a selected low. The blue **L** marks a selected modeled low's center and central pressure in hPa.
 
 The browser fetches mean sea-level pressure, 10 m wind components, and surface height from the [NOAA GFS one-degree analysis](https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/) via the [NOAA Open Data archive](https://registry.opendata.aws/noaa-gfs-bdp-pds/). It requests only the four needed GRIB2 fields. The global analysis covers land and ocean; the display looks for compact closed lows with cyclonic near-surface winds between 20 and 78 degrees latitude in each hemisphere. It excludes high-terrain centers, merges nearby candidates, and limits the display to six lows per hemisphere. A broad, tropical, frontal, weak, or small system can be missed; a modeled low is not necessarily a storm.
 
@@ -61,7 +61,7 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 
 ## Satellite clouds
 
-Enable **About > Satellite clouds** or press **C**. No cloud requests are made while the layer is off. The setting is remembered. The layer uses NASA SatCORPS Global Cloud Composite v2, combining its categorical cloud mask with 10.8 µm infrared brightness-temperature imagery. Clear and missing data are transparent; colder detected clouds are emphasized in white and warm clouds may be filtered out. This is an enhanced visualization, not photographic imagery, a storm identification, or a severe-weather warning.
+Select **Clouds** on the right or press **C**. No cloud requests are made while the layer is off. The layer uses NASA SatCORPS Global Cloud Composite v2, combining its categorical cloud mask with 10.8 µm infrared brightness-temperature imagery. Clear and missing data are transparent; colder detected clouds are emphasized in white and warm clouds may be filtered out. This is an enhanced visualization, not photographic imagery, a storm identification, or a severe-weather warning.
 
 The on-map label reports the **UTC composite hour**, never the download time. The composite combines geostationary and polar satellite inputs whose observation times and coverage vary across the map; it is not a simultaneous global observation. Missing coverage, warm clouds, or retrieval limitations can leave features invisible, especially at high latitudes. Transparent areas do not imply clear sky.
 
@@ -77,7 +77,7 @@ The priority is an uncluttered Earth display with clear data provenance and offl
 
 ## ISS
 
-The ISS layer starts enabled and can be turned off in **About**. It fetches orbital elements from CelesTrak every 30 minutes, trying the [Where the ISS at? TLE API](https://wheretheiss.at/w/developer) if the primary feed fails, and uses satellite.js to estimate the ground track and position. About shows the source, element epoch, and approximate coordinates. A refresh warning appears only if both feeds fail. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
+The ISS layer starts enabled and can be turned off using **ISS** on the right. It fetches orbital elements from CelesTrak every 30 minutes, trying the [Where the ISS at? TLE API](https://wheretheiss.at/w/developer) if the primary feed fails, and uses satellite.js to estimate the ground track and position. About shows the source, element epoch, and approximate coordinates. A refresh warning appears only if both feeds fail. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
 
 ## Develop
 

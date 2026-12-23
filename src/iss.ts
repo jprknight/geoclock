@@ -33,7 +33,6 @@ function position(record: SatRec, date: Date) {
 export function initIssLayer(notify: (message: string) => void) {
   const canvas = element<HTMLCanvasElement>('iss-track');
   const status = element('iss-status');
-  const toggle = element<HTMLInputElement>('iss-toggle');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('A canvas is unavailable for ISS tracking.');
   const ctx = context;
@@ -98,7 +97,6 @@ export function initIssLayer(notify: (message: string) => void) {
 
   function setEnabled(value: boolean) {
     enabled = value;
-    toggle.checked = value;
     canvas.hidden = !value;
     if (!value) {
       request?.abort();
@@ -119,7 +117,6 @@ export function initIssLayer(notify: (message: string) => void) {
     void refresh();
   }
 
-  toggle.onchange = () => setEnabled(toggle.checked);
   return {
     setEnabled,
     update(date: Date, centerLongitude: number, width = 1440, height = 720) {

@@ -138,4 +138,10 @@ test('weather is opt-in, uses the last available global analysis, wraps at the m
   await expect(layer).toBeHidden();
   await expect(badge).toBeHidden();
   await expect(page.locator('#weather-legend')).toBeHidden();
+  await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Wind' }).check();
+  await expect(layer).toBeVisible();
+  await page.getByRole('radio', { name: 'Storms' }).check();
+  await expect(layer).toBeHidden();
+  await expect(page.getByRole('radio', { name: 'Wind' })).not.toBeChecked();
 });

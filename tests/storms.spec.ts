@@ -13,7 +13,7 @@ const report = (date: string) => ({
   sources: [{ id: 'NOAA_NHC', url: 'https://www.nhc.noaa.gov/' }],
 });
 
-test('storms start enabled and markers open source-attributed details at the reported location', async ({ page }) => {
+test('storms start off and enabled markers open source-attributed details at the reported location', async ({ page }) => {
   const now = '2026-07-10T17:00:00Z';
   await page.clock.setFixedTime(new Date(now));
   let requests = 0;
@@ -24,8 +24,13 @@ test('storms start enabled and markers open source-attributed details at the rep
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Map controls' })).not.toContainText('No live weather imagery');
-  const toggle = page.getByRole('button', { name: 'Storms', exact: true });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const toggle = page.getByRole('radio', { name: 'Storms', exact: true });
+  const none = page.getByRole('radio', { name: 'None' });
+  await expect(none).toBeChecked();
+  expect(requests).toBe(0);
+  await none.press('ArrowLeft');
+  await expect(toggle).toBeChecked();
+  await expect(none).not.toBeChecked();
   await expect(page.locator('#storm-status')).toContainText('1 named tropical cyclone');
   await expect(page.locator('#storm-status')).toBeHidden();
   expect(requests).toBe(1);
@@ -88,8 +93,8 @@ test('storms start enabled and markers open source-attributed details at the rep
   await expect(panel.getByRole('button', { name: 'Close storm reports' })).toBeInViewport();
   await panel.getByRole('button', { name: 'Close storm reports' }).click();
   await expect(toggle).toBeFocused();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await none.check();
+  await expect(toggle).not.toBeChecked();
   await expect(marker).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(requests).toBe(1);
@@ -100,17 +105,19 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   let response: { status?: number; json?: unknown } = { status: 503 };
   await page.route(feed, (route) => route.fulfill(response));
   await page.goto('./');
-  const toggle = page.getByRole('button', { name: 'Storms', exact: true });
+  const toggle = page.getByRole('radio', { name: 'Storms', exact: true });
+  const none = page.getByRole('radio', { name: 'None' });
   const status = page.locator('#storm-status');
+  await toggle.check();
   await expect(status).toHaveText('Storm reports unavailable from NASA EONET.');
   await expect(page.locator('#error')).toBeHidden();
-  await toggle.click();
+  await none.check();
   response = { json: { events: [] } };
-  await toggle.click();
+  await toggle.check();
   await expect(status).toHaveText('No open named tropical cyclones listed by NASA EONET.');
-  await toggle.click();
+  await none.check();
   response = { json: { events: [report('2026-07-07T12:00:00Z')] } };
-  await toggle.click();
+  await toggle.check();
   await expect(status).toHaveText('No recent storm positions in NASA EONET; older reports are hidden.');
   await expect(status).toBeHidden();
   await page.getByRole('button', { name: 'About', exact: true }).click();

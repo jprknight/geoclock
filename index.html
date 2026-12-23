@@ -26,6 +26,21 @@
               <p id="weather-legend" aria-label="Modeled wind speed in knots: green 20 to 33, yellow 34 to 47, orange 48 to 63, red 64 and above. Below 20 is transparent." hidden><span>Wind kt</span> <span class="wind-green">20</span> <span class="wind-yellow">34</span> <span class="wind-orange">48</span> <span class="wind-red">64+</span></p>
             </div>
             <p id="cloud-observation" hidden></p>
+            <div class="layer-controls" role="group" aria-label="Map layers">
+              <fieldset>
+                <legend>Weather</legend>
+                <label><input id="weather-none" type="radio" name="weather-overlay" checked> None</label>
+                <label><input id="weather-toggle" type="radio" name="weather-overlay" aria-controls="weather-layer" title="Wind (W)"> Wind</label>
+                <label><input id="clouds-toggle" type="radio" name="weather-overlay" aria-controls="cloud-layer" title="Clouds (C)"> Clouds</label>
+                <label><input id="storms-toggle" type="radio" name="weather-overlay" aria-controls="storm-markers storm-footer"> Storms</label>
+              </fieldset>
+              <fieldset>
+                <legend>Display</legend>
+                <label><input id="iss-toggle" type="checkbox" checked aria-controls="iss-track"> ISS</label>
+                <label><input id="lights-toggle" type="checkbox" checked title="Night lights (L)"> Lights</label>
+                <label><input id="cities-toggle" type="checkbox" checked aria-controls="city-markers"> Cities</label>
+              </fieldset>
+            </div>
             <div id="city-tooltip" role="tooltip" hidden>
               <time id="city-time"></time>
               <time id="city-date"></time>
@@ -37,9 +52,6 @@
               <output id="location" aria-live="polite"></output>
               <div id="map-clock-overlay" class="map-clock-overlay">
                 <nav class="chrome" aria-label="Map controls">
-                  <button id="lights-toggle" aria-pressed="true" title="Night lights (L)">Lights</button>
-                  <button id="storms-toggle" aria-pressed="true" aria-controls="storm-markers storm-footer">Storms</button>
-                  <button id="cities-toggle" aria-pressed="true" aria-controls="city-markers">Cities</button>
                   <button id="screenshot" title="Save map image (S)">Save image</button>
                   <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
                   <button id="about-toggle" aria-expanded="false" aria-controls="about" title="About and settings (?)">About</button>
@@ -66,27 +78,24 @@
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
         <p><span id="connection">Preparing offline cache...</span><span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
         <p id="render-quality" role="status">Choosing graphics quality...</p>
-        <div id="storm-footer"><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
+        <div id="storm-footer" hidden><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
         <p>Sunlight follows the current UTC instant. Hover the map for an approximate IANA time zone and its current civil time, based on <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). The orange International Date Line from <a href="https://www.naturalearthdata.com/">Natural Earth</a> is illustrative.</p>
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
-        <p>Storms is on by default and checks NASA EONET for named tropical cyclone reports. Use Storms to hide the layer and stop feed requests. Storm reports require a connection and aren't cached offline. Visible storm markers are included in saved images with source attribution; report details are not.</p>
-        <label class="check"><input id="weather-toggle" type="checkbox" aria-controls="weather-layer weather-status"> Weather systems (W)</label>
+        <p>Weather starts off. Choose Wind, Clouds, or Storms on the right, or select None to hide weather and stop feed requests. Storms checks NASA EONET for named tropical cyclone reports. Reports require a connection and aren't cached offline. Visible storm markers are included in saved images with source attribution; report details are not.</p>
         <p id="weather-status" role="status">Weather systems are off.</p>
         <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. Colors show modeled 10 m wind speeds globally, not gusts: green 20–33, yellow 34–47, orange 48–63, red 64+ knots. Winds below 20 knots are unshaded. The blue L marks a selected modeled low and its central pressure in hPa; these markers exclude the tropics. Strong winds can occur outside lows and do not alone identify a storm. This experimental display is not a warning or a forecast. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available offline and is marked stale.</p>
-        <label class="check"><input id="clouds-toggle" type="checkbox"> Satellite clouds (C)</label>
         <p id="cloud-status" role="status">Satellite clouds are off.</p>
         <p>Optional <a href="https://satcorps.larc.nasa.gov/new/products/global-cloud-composite/index.html">NASA SatCORPS Global Cloud Composite</a> combines satellite observations into hourly frames. The display uses the cloud mask and 10.8 µm infrared imagery to emphasize colder clouds; it is not a photograph or a severe-storm classification. Warm clouds and missing observations may not appear. The UTC time is the composite hour, not a simultaneous observation everywhere. Availability is checked every 15 minutes. Frames over four hours old, offline images, and failed refreshes are marked stale. Only the last good image is cached.</p>
         <p>The ISS marker and yellow dotted ground track are estimates from <a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements</a>, with <a href="https://wheretheiss.at/w/developer">Where the ISS at?</a> as a fallback, not live observations. The line covers the previous 30 and next 60 minutes. Elements older than three days are not displayed.</p>
         <p id="iss-status">ISS tracking is loading.</p>
-        <label class="check"><input id="iss-toggle" type="checkbox" checked> Show ISS and ground track</label>
         <label class="check"><input id="ocean-relief" type="checkbox" checked> Ocean-floor relief (experimental)</label>
         <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
         <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
         <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>
         <p>Move the pointer, tap, or focus a control to reveal the interface. Select the map to inspect sunlight at a location.</p>
-        <p class="shortcuts"><kbd>L</kbd> lights <kbd>W</kbd> weather systems <kbd>C</kbd> clouds <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
+        <p class="shortcuts"><kbd>L</kbd> lights <kbd>W</kbd> wind <kbd>C</kbd> clouds <kbd>F</kbd> fullscreen <kbd>S</kbd> screenshot <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
         <p>Offline operation is available after the offline-ready indicator appears. All twelve seasonal textures, night lights, and ocean relief are cached on this device. Your preferences stay in your browser.</p>
         <a href="https://github.com/jprknight/geoclock" target="_blank" rel="noopener noreferrer">Source, limitations, and data credits</a>
       </section>

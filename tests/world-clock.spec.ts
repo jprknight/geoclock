@@ -74,7 +74,7 @@ test('only the date line is drawn while time-zone lookup remains available', asy
   await page.clock.setFixedTime(instant);
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  await page.getByRole('button', { name: 'Cities', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Cities', exact: true }).click();
   const map = await page.locator('#earth').boundingBox();
   if (!map) throw new Error('Expected the map');
   for (const [latitude, longitude, zone, time] of [
@@ -120,13 +120,13 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
 
-  const toggle = page.getByRole('button', { name: 'Cities', exact: true });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const toggle = page.getByRole('checkbox', { name: 'Cities', exact: true });
+  await expect(toggle).toBeChecked();
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).not.toBeChecked();
   await expect(page.locator('#city-markers')).toBeHidden();
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toBeChecked();
   await expectReadableCityLabels(page);
   await expect(page.locator('#city-markers .city-marker')).toHaveCount(46);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
@@ -298,7 +298,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.clock.setFixedTime(new Date('2026-01-02T12:00:00Z'));
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  const toggle = page.getByRole('button', { name: 'Cities', exact: true });
+  const toggle = page.getByRole('checkbox', { name: 'Cities', exact: true });
   await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
   await expectReadableCityLabels(page);
 
@@ -310,7 +310,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await dotOnly.focus();
   await expect(page.locator('#city-name')).toHaveText(name);
   await expect(page.getByRole('tooltip')).toBeVisible();
-  await toggle.press('Enter');
+  await toggle.press('Space');
   await expect(page.getByRole('tooltip')).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });

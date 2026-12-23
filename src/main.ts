@@ -10,15 +10,24 @@ import { initIssLayer } from './iss';
 import { initCloudLayer } from './clouds';
 import { initWeatherSystems } from './weather-systems';
 
-interface Settings { lights: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; clouds: boolean; weather: boolean }
-const defaults: Settings = { lights: true, brightness: 0.1, autoHide: true, oceanRelief: true, clouds: false, weather: false };
+type WeatherOverlay = 'none' | 'wind' | 'clouds' | 'storms';
+interface Settings { lights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
+const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'none' };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const oceanRelief = element<HTMLInputElement>('ocean-relief');
-const weatherToggle = element<HTMLInputElement>('weather-toggle');
+const lightsToggle = element<HTMLInputElement>('lights-toggle');
+const citiesToggle = element<HTMLInputElement>('cities-toggle');
+const issToggle = element<HTMLInputElement>('iss-toggle');
+const weatherOptions = {
+  none: element<HTMLInputElement>('weather-none'),
+  wind: element<HTMLInputElement>('weather-toggle'),
+  clouds: element<HTMLInputElement>('clouds-toggle'),
+  storms: element<HTMLInputElement>('storms-toggle'),
+};
 const about = element('about');
 const stormPanel = element('storm-panel');
 let timezones: Awaited<ReturnType<typeof loadTimezones>> | undefined;
@@ -65,19 +74,28 @@ try {
       || !('lights' in stored) || typeof stored.lights !== 'boolean'
       || !('autoHide' in stored) || typeof stored.autoHide !== 'boolean'
       || !('brightness' in stored) || typeof stored.brightness !== 'number'
+      || ('cities' in stored && typeof stored.cities !== 'boolean')
+      || ('iss' in stored && typeof stored.iss !== 'boolean')
       || ('oceanRelief' in stored && typeof stored.oceanRelief !== 'boolean')
       || ('clouds' in stored && typeof stored.clouds !== 'boolean')
       || ('weather' in stored && typeof stored.weather !== 'boolean')
       || stored.brightness < 0.02 || stored.brightness > 0.3) {
       throw new Error('Invalid saved settings');
     }
+    const weatherOverlay = 'weatherOverlay' in stored ? stored.weatherOverlay
+      : 'weather' in stored && stored.weather ? 'wind'
+        : 'clouds' in stored && stored.clouds ? 'clouds' : defaults.weatherOverlay;
+    if (weatherOverlay !== 'none' && weatherOverlay !== 'wind' && weatherOverlay !== 'clouds' && weatherOverlay !== 'storms') {
+      throw new Error('Invalid saved weather overlay');
+    }
     settings = {
       lights: stored.lights,
+      cities: 'cities' in stored ? stored.cities === true : defaults.cities,
+      iss: 'iss' in stored ? stored.iss === true : defaults.iss,
       autoHide: stored.autoHide,
       brightness: stored.brightness,
       oceanRelief: 'oceanRelief' in stored ? stored.oceanRelief === true : defaults.oceanRelief,
-      clouds: 'clouds' in stored ? stored.clouds === true : defaults.clouds,
-      weather: 'weather' in stored ? stored.weather === true : defaults.weather,
+      weatherOverlay,
     };
   }
 } catch (cause) {
@@ -161,13 +179,14 @@ element('about-toggle').onclick = () => {
 };
 element('about-close').onclick = () => { panel(false); element('about-toggle').focus(); };
 function updateSettingsUI() {
-  element('lights-toggle').setAttribute('aria-pressed', String(settings.lights));
+  lightsToggle.checked = settings.lights;
+  citiesToggle.checked = settings.cities;
+  issToggle.checked = settings.iss;
   brightness.value = String(settings.brightness);
   element('brightness-value').textContent = `${Math.round(settings.brightness * 100)}%`;
   autoHide.checked = settings.autoHide;
   oceanRelief.checked = settings.oceanRelief;
-  element<HTMLInputElement>('clouds-toggle').checked = settings.clouds;
-  weatherToggle.checked = settings.weather;
+  weatherOptions[settings.weatherOverlay].checked = true;
 }
 
 function drawTextElement(
@@ -197,9 +216,8 @@ function drawTextElement(
   context.shadowOffsetY = 0;
 }
 
-element('lights-toggle').onclick = () => {
-  settings.lights = !settings.lights;
-  updateSettingsUI();
+lightsToggle.onchange = () => {
+  settings.lights = lightsToggle.checked;
   saveSettings();
   void draw();
 };
@@ -208,22 +226,33 @@ oceanRelief.onchange = () => {
   saveSettings();
   void draw();
 };
-element<HTMLInputElement>('clouds-toggle').onchange = () => {
-  settings.clouds = element<HTMLInputElement>('clouds-toggle').checked;
-  clouds.setEnabled(settings.clouds);
+function enableWeather(overlay: WeatherOverlay, enabled: boolean) {
+  if (overlay === 'clouds') clouds.setEnabled(enabled);
+  if (overlay === 'wind') weatherSystems.setEnabled(enabled);
+  if (overlay === 'storms') storms.setEnabled(enabled);
+}
+
+for (const overlay of ['none', 'wind', 'clouds', 'storms'] as const) {
+  const radio = weatherOptions[overlay];
+  radio.onchange = () => {
+    if (!radio.checked || settings.weatherOverlay === overlay) return;
+    enableWeather(settings.weatherOverlay, false);
+    settings.weatherOverlay = overlay;
+    enableWeather(overlay, true);
+    saveSettings();
+  };
+}
+
+citiesToggle.onchange = () => {
+  settings.cities = citiesToggle.checked;
+  cities.setEnabled(settings.cities);
+  if (!settings.cities) worldClock.hideTooltip();
   saveSettings();
 };
-weatherToggle.onchange = () => {
-  settings.weather = weatherToggle.checked;
-  weatherSystems.setEnabled(settings.weather);
+issToggle.onchange = () => {
+  settings.iss = issToggle.checked;
+  iss.setEnabled(settings.iss);
   saveSettings();
-};
-element<HTMLButtonElement>('cities-toggle').onclick = () => {
-  const toggle = element<HTMLButtonElement>('cities-toggle');
-  const enabled = toggle.getAttribute('aria-pressed') !== 'true';
-  toggle.setAttribute('aria-pressed', String(enabled));
-  cities.setEnabled(enabled);
-  if (!enabled) worldClock.hideTooltip();
 };
 brightness.oninput = () => {
   settings.brightness = Number(brightness.value);
@@ -430,8 +459,14 @@ document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat
     || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
     || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
-  const shortcut: Record<string, string> = { l: 'lights-toggle', w: 'weather-toggle', c: 'clouds-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
+  const shortcut: Record<string, string> = { l: 'lights-toggle', f: 'fullscreen', s: 'screenshot', '?': 'about-toggle' };
   const key = event.key.toLowerCase();
+  const weather = key === 'w' ? 'wind' : key === 'c' ? 'clouds' : undefined;
+  if (weather) {
+    event.preventDefault();
+    weatherOptions[settings.weatherOverlay === weather ? 'none' : weather].click();
+    return;
+  }
   const id = shortcut[key] ?? (event.code === 'Slash' && event.shiftKey ? 'about-toggle' : undefined);
   if (id) { event.preventDefault(); element(id).click(); }
 });
@@ -465,11 +500,9 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 connectionStatus();
 updateSettingsUI();
 updateTime();
-cities.setEnabled(true);
-storms.setEnabled(true);
-iss.setEnabled(true);
-clouds.setEnabled(settings.clouds);
-weatherSystems.setEnabled(settings.weather);
+cities.setEnabled(settings.cities);
+iss.setEnabled(settings.iss);
+enableWeather(settings.weatherOverlay, true);
 wake();
 void draw();
 setInterval(() => {

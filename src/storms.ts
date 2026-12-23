@@ -25,7 +25,7 @@ function sourceLink(label: string, url: string): HTMLAnchorElement {
 }
 
 export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void) {
-  const toggle = element<HTMLButtonElement>('storms-toggle');
+  const toggle = element<HTMLInputElement>('storms-toggle');
   const overlay = element('storm-markers');
   const footer = element('storm-footer');
   const status = element('storm-status');
@@ -159,7 +159,6 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
 
   function setEnabled(value: boolean) {
     enabled = value;
-    toggle.setAttribute('aria-pressed', String(enabled));
     footer.hidden = !enabled;
     if (enabled) {
       setStatus('Checking NASA EONET for storm reports...');
@@ -170,7 +169,6 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       render([]);
     }
   }
-  toggle.onclick = () => setEnabled(!enabled);
   reportsButton.onclick = () => openPanel(reportsButton);
   close.onclick = () => closePanel();
   window.addEventListener('online', () => { void refresh(); });

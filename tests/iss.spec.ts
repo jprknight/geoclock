@@ -77,10 +77,13 @@ test('ISS position and dotted ground track update and can be disabled', async ({
   expect(colors.white).toBeGreaterThan(100);
   await page.clock.setFixedTime(new Date('2026-12-22T05:35:00Z'));
   await expect.poll(() => status.textContent()).not.toBe(original);
-  await page.getByRole('button', { name: 'About' }).click();
   await page.locator('#iss-toggle').uncheck();
   await expect(canvas).toBeHidden();
   await expect(status).toHaveText('ISS tracking is off.');
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(page.locator('#iss-toggle')).not.toBeChecked();
+  await expect(canvas).toBeHidden();
   expect(requests).toBe(1);
 });
 
