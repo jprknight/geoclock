@@ -215,18 +215,17 @@ test('the satellite loop loads without a dot and wraps as the map rolls', async 
   expect(pixels[2][3]).toBe(0);
   expect(pixels[3][3]).toBe(0);
 
-  await page.clock.setFixedTime(new Date('2026-12-23T17:34:00Z'));
+  const refreshed = '2026-12-23T17:10:00.000Z';
+  await page.clock.setFixedTime(new Date('2026-12-23T19:34:00Z'));
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => downloads.length).toBe(14);
-  await expect(time).not.toHaveAttribute('datetime', paused);
-  const refreshed = await time.getAttribute('datetime');
+  await expect(time).toHaveAttribute('datetime', refreshed);
   await expect(resume).toBeVisible();
 
   await imageDetails.press('Enter');
   await expect(panel.getByRole('heading', { name: 'Tropical Cyclone 08P' })).toBeFocused();
   await panel.getByRole('button', { name: 'Return to satellite loop' }).click();
   await expect(resume).toBeFocused();
-  if (!refreshed) throw new Error('Expected the refreshed scan time');
   await expect(time).toHaveAttribute('datetime', refreshed);
   expect(downloads).toHaveLength(14);
 
