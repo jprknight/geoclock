@@ -44,9 +44,18 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(page.locator('#auto-hide')).not.toBeChecked();
   await page.keyboard.press('Escape');
-  const map = await page.locator('#earth').boundingBox();
-  if (!map) throw new Error('Expected the map to be visible before selecting a location');
-  await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
+  const clickPoint = await page.locator('#earth').evaluate((canvas) => {
+    const bounds = canvas.getBoundingClientRect();
+    for (let y = 0.1; y < 0.9; y += 0.1) {
+      for (let x = 0.1; x < 0.9; x += 0.1) {
+        const point = { x: bounds.left + bounds.width * x, y: bounds.top + bounds.height * y };
+        if (document.elementFromPoint(point.x, point.y) === canvas) return point;
+      }
+    }
+    return undefined;
+  });
+  if (!clickPoint) throw new Error('Expected an unobstructed part of the map for location inspection');
+  await page.mouse.click(clickPoint.x, clickPoint.y);
   await expect(page.locator('#location')).toContainText('Sun altitude');
   await expect(page.getByRole('tooltip')).toBeVisible();
   await page.getByRole('button', { name: 'Fullscreen', exact: true }).hover();
