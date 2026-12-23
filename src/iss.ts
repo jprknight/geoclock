@@ -1,5 +1,6 @@
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec, type SatRec } from 'satellite.js';
 import { element } from './dom';
+import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 
 export const ISS_FEED = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
@@ -131,17 +132,12 @@ export function initIssLayer(notify: (message: string) => void) {
         ctx.lineWidth = 2.5 * scale;
         ctx.lineCap = 'round';
         ctx.setLineDash([scale, 7 * scale]);
-        ctx.beginPath();
-        let previousX: number | undefined;
+        const track: [longitude: number, latitude: number][] = [];
         for (let minute = -45; minute <= 45; minute++) {
           const point = position(record, new Date(date.getTime() + minute * 60_000));
-          const x = mapFractionAtLongitude(point.longitude, centerLongitude) * canvas.width;
-          const y = (90 - point.latitude) / 180 * canvas.height;
-          if (previousX === undefined || Math.abs(x - previousX) > canvas.width / 2) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-          previousX = x;
+          track.push([point.longitude, point.latitude]);
         }
-        ctx.stroke();
+        strokeWrappedMapPath(ctx, track, centerLongitude);
         ctx.setLineDash([]);
         const point = position(record, date);
         const x = mapFractionAtLongitude(point.longitude, centerLongitude) * canvas.width;

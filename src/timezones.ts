@@ -1,6 +1,6 @@
 import zones from './timezone-zones.json';
 import dateLine from './international-date-line.json';
-import { mapFractionAtLongitude } from './solar';
+import { strokeWrappedMapPath } from './map-path';
 
 const WIDTH = 2880;
 const HEIGHT = 1440;
@@ -43,20 +43,12 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
         canvas.height = height;
       }
       overlay.clearRect(0, 0, width, height);
-      overlay.strokeStyle = '#ffac50';
-      overlay.lineWidth = 2;
-      overlay.setLineDash([]);
+      const scale = width / 1440;
+      overlay.strokeStyle = '#fff';
+      overlay.lineWidth = 2 * scale;
+      overlay.setLineDash([6 * scale, 4 * scale]);
       for (const segment of dateLine) {
-        overlay.beginPath();
-        let previousX: number | undefined;
-        for (const [longitude, latitude] of segment) {
-          const x = mapFractionAtLongitude(longitude, centerLongitude) * width;
-          const y = (90 - latitude) / 180 * height;
-          if (previousX === undefined || Math.abs(x - previousX) > width / 2) overlay.moveTo(x, y);
-          else overlay.lineTo(x, y);
-          previousX = x;
-        }
-        overlay.stroke();
+        strokeWrappedMapPath(overlay, segment.map(([longitude, latitude]) => [longitude, latitude]), centerLongitude);
       }
     },
   };

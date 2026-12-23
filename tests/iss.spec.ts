@@ -44,15 +44,15 @@ test('ISS position and dotted ground track update and can be disabled', async ({
     context.drawImage(image, 0, 0);
     const data = context.getImageData(0, 0, image.width, 720).data;
     let yellow = 0;
-    let orange = 0;
+    let white = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (data[i] > 240 && data[i + 1] > 200 && data[i + 2] < 100) yellow++;
-      if (data[i] > 240 && data[i + 1] > 140 && data[i + 1] < 190 && data[i + 2] < 100) orange++;
+      if (data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) white++;
     }
-    return { yellow, orange };
+    return { yellow, white };
   }, Buffer.concat(chunks).toString('base64'));
   expect(colors.yellow).toBeGreaterThan(100);
-  expect(colors.orange).toBeGreaterThan(100);
+  expect(colors.white).toBeGreaterThan(100);
   await page.clock.setFixedTime(new Date('2026-12-22T05:35:00Z'));
   await expect.poll(() => status.textContent()).not.toBe(original);
   await page.getByRole('button', { name: 'About' }).click();
@@ -60,6 +60,23 @@ test('ISS position and dotted ground track update and can be disabled', async ({
   await expect(canvas).toBeHidden();
   await expect(status).toHaveText('ISS tracking is off.');
   expect(requests).toBe(1);
+});
+
+test('ISS dots continue to both map edges when the track crosses the seam', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T11:50:00Z'));
+  await page.route(issFeed, (route) => route.fulfill({ contentType: 'text/plain', body: issElements }));
+  await page.goto('./');
+  await expect(page.locator('#iss-status')).toContainText('ISS estimated position:');
+  const edges = await page.locator('#iss-track').evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!;
+    const scale = canvas.width / 1440;
+    const width = Math.ceil(4 * scale);
+    return [0, canvas.width - width].map((x) => {
+      const data = ctx.getImageData(x, Math.floor(365 * scale), width, Math.ceil(17 * scale)).data;
+      return data.some((value, i) => i % 4 === 3 && value > 32);
+    });
+  });
+  expect(edges).toEqual([true, true]);
 });
 
 test('unavailable or outdated orbital elements are not shown as a live position', async ({ page }) => {

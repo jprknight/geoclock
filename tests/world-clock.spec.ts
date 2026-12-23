@@ -87,19 +87,31 @@ test('only the date line is drawn while time-zone lookup remains available', asy
     await expect(page.locator('#city-offset')).toContainText(zone);
     await expect(page.locator('#city-time')).toHaveText(time);
   }
-  const colors = await page.locator('#date-line').evaluate((canvas: HTMLCanvasElement) => {
-    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
-    let orange = 0;
+  const dateLineX = mapFractionAtLongitude(180, solarPosition(instant).longitude);
+  const colors = await page.locator('#date-line').evaluate((canvas: HTMLCanvasElement, fraction) => {
+    const ctx = canvas.getContext('2d')!;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let white = 0;
     let other = 0;
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i + 3] < 32) continue;
-      if (pixels[i] > pixels[i + 1] && pixels[i + 1] > pixels[i + 2]) orange++;
+      if (pixels[i] === 255 && pixels[i + 1] === 255 && pixels[i + 2] === 255) white++;
       else other++;
     }
-    return { orange, other };
-  });
-  expect(colors.orange).toBeGreaterThan(300);
+    // Sample the straight section on the 180th meridian for alternating strokes and gaps.
+    const column = ctx.getImageData(Math.floor(fraction * canvas.width), Math.ceil(canvas.height / 3), 1, 60).data;
+    let gaps = 0;
+    let dashes = 0;
+    for (let i = 7; i < column.length; i += 4) {
+      if (column[i - 4] === 0 && column[i] > 0) dashes++;
+      if (column[i - 4] > 0 && column[i] === 0) gaps++;
+    }
+    return { white, other, dashes, gaps };
+  }, dateLineX);
+  expect(colors.white).toBeGreaterThan(300);
   expect(colors.other).toBe(0);
+  expect(colors.dashes).toBeGreaterThan(1);
+  expect(colors.gaps).toBeGreaterThan(1);
 });
 
 test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {
