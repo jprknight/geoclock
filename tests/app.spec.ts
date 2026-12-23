@@ -70,6 +70,37 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('renderer selects a supported adaptive profile up to 4K', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const dimensions = await page.locator('#earth').evaluate((canvas) => {
+    const map = canvas as HTMLCanvasElement;
+    return { width: map.width, height: map.height, webgl: map.getContext('webgl2') !== null };
+  });
+  const status = await page.locator('#render-quality').textContent();
+  expect(status).toContain(`${dimensions.width} × ${dimensions.height}`);
+  expect(dimensions.width).toBeLessThanOrEqual(3840);
+  expect(dimensions.height * 2).toBe(dimensions.width);
+  if (dimensions.webgl) expect(status).toContain('WebGL 2');
+  else {
+    expect(dimensions.width).toBe(1440);
+    expect(status).toContain('Canvas 2D');
+  }
+});
+
+test('Canvas 2D fallback keeps the bounded 1440 profile', async ({ page }) => {
+  await page.addInitScript(
+    "const getContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(type, ...options) { if (type === 'webgl2') return null; return getContext.call(this, type, ...options); };",
+  );
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#render-quality')).toHaveText('Canvas 2D · 1440 × 720');
+  await expect(page.locator('#earth')).toHaveAttribute('width', '1440');
+  await expect(page.locator('#earth')).toHaveAttribute('height', '720');
+});
+
 test('the local time, UTC time, and date share one row and size', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#utc-time')).toContainText('UTC');

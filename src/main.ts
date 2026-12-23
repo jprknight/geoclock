@@ -109,10 +109,11 @@ async function draw() {
     if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedDate = date;
       const centerLongitude = solarPosition(date).longitude;
-      timezones?.draw(centerLongitude);
+      timezones?.draw(centerLongitude, canvas.width, canvas.height);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
-      iss.update(displayed, centerLongitude);
+      iss.update(displayed, centerLongitude, canvas.width, canvas.height);
+      element('render-quality').textContent = renderer.qualityLabel;
       element('loading').hidden = true;
       error.hidden = true;
       lastError = '';
@@ -374,6 +375,20 @@ canvas.addEventListener('contextlost', (event) => {
   report('Graphics context was lost. Waiting for the browser to restore it.');
 });
 canvas.addEventListener('contextrestored', () => { void draw(); });
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  renderer.ready = false;
+  renderedDate = null;
+  report('Graphics context was lost. Waiting for the browser to restore it.');
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  try {
+    renderer.restore();
+    void draw();
+  } catch (cause) {
+    report(cause instanceof Error ? cause.message : 'Graphics could not be restored.', cause);
+  }
+});
 document.addEventListener('keydown', (event) => {
   wake();
   if (event.key === 'Escape') {
@@ -430,7 +445,7 @@ setInterval(() => {
   if (document.hidden) return;
   const now = performance.now();
   updateTime();
-  if (renderedDate) iss.update(displayed, solarPosition(renderedDate).longitude);
+  if (renderedDate) iss.update(displayed, solarPosition(renderedDate).longitude, canvas.width, canvas.height);
   if (pendingDraws === 0 && now - lastDraw > 10000) {
     lastDraw = now;
     void draw();
@@ -438,4 +453,9 @@ setInterval(() => {
 }, 250);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { updateTime(); void draw(); }
+});
+let resizeTimer: ReturnType<typeof setTimeout>;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { void draw(); }, 150);
 });

@@ -259,12 +259,19 @@ test('experimental ocean relief can be compared with the original colors and rem
   const toggle = page.getByRole('checkbox', { name: 'Ocean-floor relief (experimental)' });
   await expect(toggle).toBeChecked();
 
-  const x = Math.floor(mapFractionAtLongitude(0, solarPosition(instant).longitude) * 1440);
-  const readOceanPixel = () => page.locator('#earth').evaluate((canvas, pixelX) => {
-    const context = (canvas as HTMLCanvasElement).getContext('2d');
-    if (!context) throw new Error('Expected the Earth canvas');
-    return Array.from(context.getImageData(pixelX, 360, 1, 1).data);
-  }, x);
+  const longitudeFraction = mapFractionAtLongitude(0, solarPosition(instant).longitude);
+  const readOceanPixel = () => page.locator('#earth').evaluate((canvas, fraction) => {
+    const map = canvas as HTMLCanvasElement;
+    const x = Math.min(map.width - 1, Math.floor(fraction * map.width));
+    const y = Math.floor(map.height / 2);
+    const context = map.getContext('2d');
+    if (context) return Array.from(context.getImageData(x, y, 1, 1).data);
+    const gl = map.getContext('webgl2');
+    if (!gl) throw new Error('Expected a 2D or WebGL2 Earth renderer');
+    const pixel = new Uint8Array(4);
+    gl.readPixels(x, map.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return Array.from(pixel);
+  }, longitudeFraction);
   const reliefColor = await readOceanPixel();
   await toggle.uncheck();
   await expect.poll(readOceanPixel).not.toEqual(reliefColor);

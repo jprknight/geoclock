@@ -7,6 +7,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
+- WebGL 2 Earth rendering that adapts its quality profile to the display and measured GPU time, up to 3840 x 1920; Canvas 2D remains available as a 1440 x 720 fallback.
 - A moving, sun-centered map with a prominent orange International Date Line and local and UTC clocks.
 - Hover or tap the map for the approximate time zone's local civil time, DST, and date.
 - The estimated ISS position and a dotted yellow ground track for the preceding and following 45 minutes, switchable in About.
@@ -22,7 +23,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
 
-The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward to keep the subsolar longitude centered. Hover uses a 0.125-degree IANA-zone raster derived from Timezone Boundary Builder 2026f; it may be out of date and cannot reliably identify small islands or locations near boundaries. The orange date line is illustrative. The framed display fills the largest 2:1 rectangle that fits without cropping or stretching, and polar regions are stretched. Rendering uses Canvas 2D with a bounded 1440 x 720 internal resolution and a small decoded-texture cache; it does not depend on WebGL.
+The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward to keep the subsolar longitude centered. Hover uses a 0.125-degree IANA-zone raster derived from Timezone Boundary Builder 2026f; it may be out of date and cannot reliably identify small islands or locations near boundaries. The orange date line is illustrative. The framed display fills the largest 2:1 rectangle that fits without cropping or stretching, and polar regions are stretched. WebGL 2 selects a resolution profile up to 3840 x 1920 based on display pixel size, GPU limits, and measured render time. If WebGL 2 is unavailable, Canvas 2D renders at 1440 x 720. Bundled NASA seasonal and night textures are 2048 x 1024, so 4K output upscales the source imagery rather than adding native 4K surface detail.
 
 ## What you are actually seeing
 
@@ -32,6 +33,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
+| Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
 | ISS marker and ground track | SGP4 estimate for the current time, with 45 minutes of past and future track | Calculated from CelesTrak orbital elements, not a live observation; uncertainty increases as elements age |
 
@@ -47,7 +49,7 @@ Reports refresh every 15 minutes while the layer is enabled and the page is visi
 
 ## Scope and roadmap
 
-The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems. Live cloud imagery, weather animation, WebGL rendering, adaptive quality, and 4K output are not yet implemented. Future observed layers need source-specific timestamps, coverage limits, and offline behavior.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems. Live cloud imagery, weather animation, cloud-observation freshness, and event types beyond tropical cyclones are not yet implemented. Future observed layers need source-specific timestamps, coverage limits, and offline behavior.
 
 ## ISS
 

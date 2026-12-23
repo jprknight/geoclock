@@ -60,6 +60,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .caption { font-size: 9px; letter-spacing: .2em; line-height: 1.8; margin: 0; }
 .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9ce6d0; margin-right: 7px; }
 #connection, .provenance, #storm-footer { font-size: 10px; }
+#render-quality { color: #8b9fac; font-size: 10px; }
 #connection, .provenance { color: #8b9fac; }
 .provenance { display: block; letter-spacing: normal; }
 #storm-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 6px; color: #d7e4ea; }

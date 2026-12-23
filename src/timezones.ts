@@ -37,9 +37,11 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       const index = (y * WIDTH + x) * 4;
       return zones[data[index] * 256 + data[index + 1]] || undefined;
     },
-    draw(centerLongitude: number) {
-      const width = canvas.width;
-      const height = canvas.height;
+    draw(centerLongitude: number, width: number, height: number) {
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
       overlay.clearRect(0, 0, width, height);
       overlay.strokeStyle = '#ffac50';
       overlay.lineWidth = 2;

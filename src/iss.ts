@@ -107,12 +107,18 @@ export function initIssLayer(notify: (message: string) => void) {
   toggle.onchange = () => setEnabled(toggle.checked);
   return {
     setEnabled,
-    update(date: Date, centerLongitude: number) {
+    update(date: Date, centerLongitude: number, width = 1440, height = 720) {
       if (!enabled || !record) return;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        lastSecond = NaN;
+      }
       const second = Math.floor(date.getTime() / 1000);
       if (second === lastSecond && centerLongitude === lastCenter) return;
       lastSecond = second;
       lastCenter = centerLongitude;
+      const scale = width / 1440;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const epoch = (record.jdsatepoch - 2440587.5) * 86_400_000;
       const age = Math.abs(date.getTime() - epoch);
@@ -122,9 +128,9 @@ export function initIssLayer(notify: (message: string) => void) {
       }
       try {
         ctx.strokeStyle = '#ffdf55';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.5 * scale;
         ctx.lineCap = 'round';
-        ctx.setLineDash([1, 7]);
+        ctx.setLineDash([scale, 7 * scale]);
         ctx.beginPath();
         let previousX: number | undefined;
         for (let minute = -45; minute <= 45; minute++) {
@@ -142,15 +148,15 @@ export function initIssLayer(notify: (message: string) => void) {
         const y = (90 - point.latitude) / 180 * canvas.height;
         ctx.fillStyle = '#ffdf55';
         ctx.strokeStyle = '#101113';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2 * scale;
         ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.arc(x, y, 5 * scale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.font = 'bold 14px sans-serif';
-        ctx.lineWidth = 3;
-        ctx.strokeText('ISS', x + (x > canvas.width - 35 ? -31 : 9), y - 6);
-        ctx.fillText('ISS', x + (x > canvas.width - 35 ? -31 : 9), y - 6);
+        ctx.font = `bold ${14 * scale}px sans-serif`;
+        ctx.lineWidth = 3 * scale;
+        ctx.strokeText('ISS', x + (x > canvas.width - 35 * scale ? -31 : 9) * scale, y - 6 * scale);
+        ctx.fillText('ISS', x + (x > canvas.width - 35 * scale ? -31 : 9) * scale, y - 6 * scale);
         const coords = `${Math.abs(point.latitude).toFixed(1)}°${point.latitude >= 0 ? 'N' : 'S'}, ${Math.abs(point.longitude).toFixed(1)}°${point.longitude >= 0 ? 'E' : 'W'}`;
         setStatus(`ISS estimated position: ${coords}. Orbital elements epoch ${new Date(epoch).toISOString()}. ${age > 86_400_000 ? 'Elements are over one day old. ' : ''}${fetchError}`.trim());
       } catch (cause) {
