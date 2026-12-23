@@ -15,7 +15,7 @@
         <div class="clock-case">
           <div id="map-stage">
             <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, ocean-floor relief, and night lights"></canvas>
-            <canvas id="timezone-boundaries" aria-label="Approximate time-zone boundaries and the International Date Line"></canvas>
+            <canvas id="date-line" aria-label="Illustrative International Date Line"></canvas>
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <div id="storm-markers" role="group" aria-label="Tropical cyclone markers" hidden></div>
             <div id="city-markers" role="group" aria-label="Major city labels" hidden></div>
@@ -59,7 +59,7 @@
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
         <p><span id="connection">Preparing offline cache...</span><span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
         <div id="storm-footer"><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
-        <p>Sunlight follows the current UTC instant. Map lines show generalized standard UTC-offset zones over land; they are not country outlines, and ocean bands are omitted. Daylight saving is reflected in the current clocks but not these static boundary lines. The generalized zones are from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Hover the map for a more detailed, approximate IANA time zone and its current civil time, based on <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). The orange International Date Line is illustrative.</p>
+        <p>Sunlight follows the current UTC instant. Hover the map for an approximate IANA time zone and its current civil time, based on <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). The orange International Date Line from <a href="https://www.naturalearthdata.com/">Natural Earth</a> is illustrative.</p>
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>

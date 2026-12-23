@@ -22,7 +22,7 @@ let timezones: Awaited<ReturnType<typeof loadTimezones>> | undefined;
 let timezoneReady: Promise<void> | undefined;
 function ensureTimezones() {
   if (!timezoneReady) {
-    timezoneReady = loadTimezones(element<HTMLCanvasElement>('timezone-boundaries'))
+    timezoneReady = loadTimezones(element<HTMLCanvasElement>('date-line'))
       .then((loaded) => { timezones = loaded; })
       .catch((cause: unknown) => { timezoneReady = undefined; throw cause; });
   }
@@ -232,7 +232,7 @@ element('screenshot').onclick = () => {
   const captionLines = [
     `GeoClock | ${element('local-time').textContent} | ${element('utc-time').textContent} | ${dateFormat.format(imageDate)} UTC`,
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
-    'Standard time-zone regions: Natural Earth. Detailed lookup: Timezone Boundary Builder / OpenStreetMap contributors (ODbL).',
+    'Date Line: Natural Earth. Time-zone lookup: Timezone Boundary Builder / OpenStreetMap contributors (ODbL).',
     ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
       ? ['ISS estimated ground track: CelesTrak orbital elements / satellite.js.'] : []),
     ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),
@@ -249,7 +249,7 @@ element('screenshot').onclick = () => {
   ctx.fillStyle = '#080e18';
   ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
   ctx.drawImage(canvas, 0, stripHeight);
-  ctx.drawImage(element<HTMLCanvasElement>('timezone-boundaries'), 0, stripHeight);
+  ctx.drawImage(element<HTMLCanvasElement>('date-line'), 0, stripHeight);
   if (!element<HTMLCanvasElement>('iss-track').hidden) {
     ctx.drawImage(element<HTMLCanvasElement>('iss-track'), 0, stripHeight);
   }

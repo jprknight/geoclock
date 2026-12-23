@@ -69,7 +69,7 @@ test('map clicks report the geographic longitude beneath the rolled map', async 
   await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
 });
 
-test('generalized standard-offset boundaries appear on land, not along coasts or oceans', async ({ page }) => {
+test('only the date line is drawn while time-zone lookup remains available', async ({ page }) => {
   const instant = new Date('2026-07-10T17:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -87,37 +87,19 @@ test('generalized standard-offset boundaries appear on land, not along coasts or
     await expect(page.locator('#city-offset')).toContainText(zone);
     await expect(page.locator('#city-time')).toHaveText(time);
   }
-  const orange = await page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement) => {
+  const colors = await page.locator('#date-line').evaluate((canvas: HTMLCanvasElement) => {
     const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
-    let count = 0;
+    let orange = 0;
+    let other = 0;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] > 240 && pixels[i + 1] > 120 && pixels[i + 1] < 200 && pixels[i + 2] < 120) count++;
+      if (pixels[i + 3] < 32) continue;
+      if (pixels[i] > pixels[i + 1] && pixels[i + 1] > pixels[i + 2]) orange++;
+      else other++;
     }
-    return count;
+    return { orange, other };
   });
-  expect(orange).toBeGreaterThan(300);
-  const counts = await page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement, center) => {
-    const context = canvas.getContext('2d')!;
-    const count = (latitude: number, longitude: number) => {
-      const offset = ((longitude - center + 540) % 360 + 360) % 360 - 180;
-      const x = Math.round((offset + 180) / 360 * canvas.width);
-      const y = Math.round((90 - latitude) / 180 * canvas.height);
-      const pixels = context.getImageData(x - 3, y - 3, 7, 7).data;
-      let visible = 0;
-      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) visible++;
-      return visible;
-    };
-    return {
-      pakistanIndia: count(29, 72.5),
-      franceGermany: count(50, 7.875),
-      coastline: count(20, 72),
-      atlanticInterior: count(35, -30),
-    };
-  }, solarPosition(instant).longitude);
-  expect(counts.pakistanIndia).toBeGreaterThan(0);
-  expect(counts.franceGermany).toBe(0);
-  expect(counts.coastline).toBe(0);
-  expect(counts.atlanticInterior).toBe(0);
+  expect(colors.orange).toBeGreaterThan(300);
+  expect(colors.other).toBe(0);
 });
 
 test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {

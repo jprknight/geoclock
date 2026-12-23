@@ -145,7 +145,7 @@ test('a failed time-zone dataset reports the error and retries when connectivity
   await page.unroute('**/textures/timezone-zones.png');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#timezone-boundaries')).toBeVisible();
+  await expect(page.locator('#date-line')).toBeVisible();
 });
 
 test('the complete 2:1 map fills available space and centers the controls in the clock row when they fit', async ({ page }) => {
