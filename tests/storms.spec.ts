@@ -44,38 +44,6 @@ test('storms start off and enabled markers open source-attributed details at the
   expect(markerBox.x + markerBox.width / 2).toBeCloseTo(markerX, 0);
   expect(markerBox.y + markerBox.height / 2).toBeCloseTo(map.y + map.height / 3, 0);
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  const image = await download;
-  const imageStream = await image.createReadStream();
-  if (!imageStream) throw new Error('Expected the saved image to be readable');
-  const imageChunks: Buffer[] = [];
-  for await (const chunk of imageStream) imageChunks.push(Buffer.from(chunk));
-  const markerImage = Buffer.concat(imageChunks).toString('base64');
-  const markerPosition = await page.evaluate(({ markerBounds, mapBounds }) => {
-    const mapCanvas = document.querySelector<HTMLCanvasElement>('#earth');
-    if (!mapCanvas) throw new Error('Expected the map canvas to be visible');
-    const mapRect = mapCanvas.getBoundingClientRect();
-    const scale = mapCanvas.width / mapRect.width;
-    return {
-      x: Math.floor((markerBounds.x + markerBounds.width / 2 - mapBounds.x) * scale),
-      y: Math.round((markerBounds.y + markerBounds.height / 2 - mapBounds.y) * scale),
-    };
-  }, { markerBounds: markerBox, mapBounds: map });
-  const markerPixel = await page.evaluate(async ({ base64, x, y }) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${base64}`;
-    await image.decode();
-    const pixels = new OffscreenCanvas(image.width, image.height);
-    const context = pixels.getContext('2d');
-    if (!context) throw new Error('Expected an image canvas');
-    context.drawImage(image, 0, 0);
-    return Array.from(context.getImageData(x, y, 1, 1).data);
-  }, { base64: markerImage, ...markerPosition });
-  expect(markerPixel[0]).toBe(0xe8);
-  expect(markerPixel[1]).toBe(0xa6);
-  expect(markerPixel[2]).toBe(0x57);
-
   await marker.focus();
   await page.keyboard.press('Enter');
   const panel = page.getByRole('region', { name: 'Tropical cyclone reports' });

@@ -230,13 +230,5 @@ export function initWeatherSystems() {
       updateStatus();
       render();
     },
-    drawExport(ctx: CanvasRenderingContext2D, width: number, height: number, scale: number) {
-      if (enabled && current) paint(ctx, current, windCanvas, longitude, width, height, scale);
-    },
-    get caption(): string[] {
-      return enabled && current ? [status.textContent ?? '',
-        'NOAA GFS modeled 10 m wind, not gusts or storm warnings; selected low centers in hPa.',
-        WIND_LEGEND] : [];
-    },
   };
 }

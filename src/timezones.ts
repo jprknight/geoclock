@@ -45,8 +45,9 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       overlay.clearRect(0, 0, width, height);
       const scale = width / 1440;
       overlay.strokeStyle = '#fff';
-      overlay.lineWidth = 2 * scale;
-      overlay.setLineDash([6 * scale, 4 * scale]);
+      overlay.lineWidth = 3 * scale;
+      overlay.lineCap = 'round';
+      overlay.setLineDash([0, 8 * scale]);
       for (const segment of dateLine) {
         strokeWrappedMapPath(overlay, segment.map(([longitude, latitude]) => [longitude, latitude]), centerLongitude);
       }

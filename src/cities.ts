@@ -140,8 +140,5 @@ export function initCityLayer(
     updateCenterLongitude(longitude: number) {
       reposition(longitude);
     },
-    visibleMarkers() {
-      return markers.filter(({ marker }) => marker.getClientRects().length > 0);
-    },
   };
 }

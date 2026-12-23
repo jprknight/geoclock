@@ -171,7 +171,6 @@ export class EarthRenderer {
   private readonly gpuTextures = new Map<number, Promise<WebGLTexture>>();
   private oceanRelief: Promise<Uint8ClampedArray> | undefined;
   private generation = 0;
-  ready = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     canvas.width = WIDTH;
@@ -192,7 +191,6 @@ export class EarthRenderer {
     this.generation++;
     this.gpuTextures.clear();
     this.currentGpuTextures = [];
-    this.ready = false;
     this.gpu = createGpuBackend(this.canvas);
     if (!this.gpu) throw new Error('WebGL 2 could not be restored.');
   }
@@ -309,7 +307,6 @@ export class EarthRenderer {
         void task.then((texture) => this.gpu!.gl.deleteTexture(texture));
       }
     }
-    this.ready = true;
     return true;
   }
 
@@ -432,7 +429,6 @@ export class EarthRenderer {
       }
     }
     this.ctx!.putImageData(frame, 0, 0);
-    this.ready = true;
     return true;
   }
 }

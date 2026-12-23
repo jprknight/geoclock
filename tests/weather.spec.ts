@@ -81,30 +81,6 @@ test('weather is opt-in, uses the last available global analysis, wraps at the m
   expect(colors[3][1]).toBeLessThan(80);
   expect(colors[4][3]).toBe(0);
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  const stream = await (await download).createReadStream();
-  if (!stream) throw new Error('Expected the weather screenshot');
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  const exported = await page.evaluate(async ({ base64, fraction }) => {
-    const earth = document.querySelector<HTMLCanvasElement>('#earth')!;
-    const x = Math.floor(fraction * earth.width), y = earth.height / 2;
-    const gl = earth.getContext('webgl2')!;
-    const surface = new Uint8Array(4);
-    gl.readPixels(x, earth.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, surface);
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width; canvas.height = image.height;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(image, 0, 0); image.close();
-    return { surface: Array.from(surface), pixel: Array.from(ctx.getImageData(x, y, 1, 1).data) };
-  }, { base64: Buffer.concat(chunks).toString('base64'), fraction: samples[0] });
-  for (let channel = 0; channel < 3; channel++) {
-    const expected = exported.surface[channel] * (1 - colors[0][3] / 255) + colors[0][channel] * colors[0][3] / 255;
-    expect(Math.abs(exported.pixel[channel] - expected)).toBeLessThanOrEqual(3);
-  }
-
   fail = true;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(badge).toContainText('Refresh failed');

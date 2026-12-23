@@ -69,7 +69,7 @@ test('map clicks report the geographic longitude beneath the rolled map', async 
   await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
 });
 
-test('only the date line is drawn while time-zone lookup remains available', async ({ page }) => {
+test('the date line is dotted white while time-zone lookup remains available', async ({ page }) => {
   const instant = new Date('2026-07-10T17:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -98,23 +98,27 @@ test('only the date line is drawn while time-zone lookup remains available', asy
       if (pixels[i] === 255 && pixels[i + 1] === 255 && pixels[i + 2] === 255) white++;
       else other++;
     }
-    // Sample the straight section on the 180th meridian for alternating strokes and gaps.
-    const column = ctx.getImageData(Math.floor(fraction * canvas.width), Math.ceil(canvas.height / 3), 1, 60).data;
-    let gaps = 0;
-    let dashes = 0;
-    for (let i = 7; i < column.length; i += 4) {
-      if (column[i - 4] === 0 && column[i] > 0) dashes++;
-      if (column[i - 4] > 0 && column[i] === 0) gaps++;
+    // Sample the straight section on the 180th meridian for short, separated marks.
+    const scale = canvas.width / 1440;
+    const column = ctx.getImageData(Math.floor(fraction * canvas.width), Math.ceil(canvas.height / 3), 1, Math.ceil(60 * scale)).data;
+    const marks: number[] = [];
+    let length = 0;
+    for (let i = 3; i < column.length; i += 4) {
+      if (column[i] >= 128) length++;
+      else if (length) {
+        marks.push(length / scale);
+        length = 0;
+      }
     }
-    return { white, other, dashes, gaps };
+    return { white, other, marks };
   }, dateLineX);
   expect(colors.white).toBeGreaterThan(300);
   expect(colors.other).toBe(0);
-  expect(colors.dashes).toBeGreaterThan(1);
-  expect(colors.gaps).toBeGreaterThan(1);
+  expect(colors.marks.length).toBeGreaterThan(2);
+  expect(Math.max(...colors.marks)).toBeLessThan(5);
 });
 
-test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {
+test('major-city dots align with their coordinates on the map', async ({ page }) => {
   const instant = new Date('2026-01-02T15:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -161,30 +165,6 @@ test('major-city dots align with their coordinates on the map and in PNG exports
   await page.getByRole('button', { name: 'Local time in Tokyo' }).dispatchEvent('pointerdown', { pointerType: 'touch' });
   await expect(tooltip).toContainText('Tokyo');
   await expect(tooltip).toContainText('12:00:00 AM');
-
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  const image = await download;
-  const imageStream = await image.createReadStream();
-  if (!imageStream) throw new Error('Expected the saved image to be readable');
-  const imageChunks: Buffer[] = [];
-  for await (const chunk of imageStream) imageChunks.push(Buffer.from(chunk));
-  const dotPixel = await page.evaluate(async ({ base64, xFraction, yFraction }) => {
-    const mapCanvas = document.querySelector<HTMLCanvasElement>('#earth');
-    if (!mapCanvas) throw new Error('Expected the map');
-    const scale = mapCanvas.width / mapCanvas.getBoundingClientRect().width;
-    const x = Math.floor(xFraction * mapCanvas.width);
-    const y = Math.floor(yFraction * mapCanvas.height);
-    const image = new Image();
-    image.src = `data:image/png;base64,${base64}`;
-    await image.decode();
-    const pixels = new OffscreenCanvas(image.width, image.height);
-    const context = pixels.getContext('2d');
-    if (!context) throw new Error('Expected an image canvas');
-    context.drawImage(image, 0, 0);
-    return Array.from(context.getImageData(x, y, 1, 1).data);
-  }, { base64: Buffer.concat(imageChunks).toString('base64'), xFraction, yFraction });
-  expect(dotPixel.slice(0, 3)).toEqual([0xe5, 0xce, 0x96]);
 
   await page.setViewportSize({ width: 390, height: 844 });
 

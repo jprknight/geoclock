@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     (route) => route.fulfill({ json: { events: [] } }));
 });
 
-test('live map controls, settings, screenshot, and mobile layout', async ({ page }) => {
+test('live map controls, settings, and mobile layout', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
@@ -22,7 +22,7 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Map controls' }))
-    .toHaveText('Save image Fullscreen About');
+    .toHaveText('Fullscreen About');
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
   await expect(page.locator('#utc-time')).toContainText('UTC');
@@ -49,26 +49,27 @@ test('live map controls, settings, screenshot, and mobile layout', async ({ page
   await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
   await expect(page.locator('#location')).toContainText('Sun altitude');
   await expect(page.getByRole('tooltip')).toBeVisible();
-  await page.getByRole('button', { name: 'Save image', exact: true }).hover();
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).hover();
   await expect(page.getByRole('tooltip')).toBeHidden();
-  const mapSize = await page.locator('#earth').evaluate((map) => ({ width: map.width, height: map.height }));
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  const image = await download;
-  expect(image.suggestedFilename()).toMatch(/^geoclock-.*\.png$/);
-  const imageStream = await image.createReadStream();
-  if (!imageStream) throw new Error('Expected the saved image to be readable');
-  const imageChunks: Buffer[] = [];
-  for await (const chunk of imageStream) imageChunks.push(Buffer.from(chunk));
-  const png = Buffer.concat(imageChunks);
-  expect(png.toString('hex', 0, 8)).toBe('89504e470d0a1a0a');
-  expect(png.readUInt32BE(16)).toBe(mapSize.width);
-  expect(png.readUInt32BE(20)).toBeGreaterThan(mapSize.height + 52);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('#earth')).toBeInViewport();
   await expect(page.getByRole('group', { name: 'Map layers' })).toBeInViewport({ ratio: 1 });
   expect(errors).toEqual([]);
+});
+
+test('a saved Clouds selection becomes None without resetting display preferences', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('earth-settings', JSON.stringify({
+      lights: false, cities: false, iss: true, brightness: 0.1, autoHide: false, weatherOverlay: 'clouds',
+    }));
+  });
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.getByRole('radio', { name: 'None', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Clouds', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Lights', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Cities', exact: true })).not.toBeChecked();
 });
 
 test('renderer selects a supported adaptive profile up to 4K', async ({ page }) => {

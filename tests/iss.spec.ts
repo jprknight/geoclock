@@ -51,30 +51,6 @@ test('ISS position and dotted ground track update and can be disabled', async ({
     }
     return yellow;
   })).toBeGreaterThan(300);
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save image', exact: true }).click();
-  const stream = await (await download).createReadStream();
-  if (!stream) throw new Error('Expected the saved image');
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  const colors = await page.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${base64}`;
-    await image.decode();
-    const pixels = new OffscreenCanvas(image.width, image.height);
-    const context = pixels.getContext('2d')!;
-    context.drawImage(image, 0, 0);
-    const data = context.getImageData(0, 0, image.width, 720).data;
-    let yellow = 0;
-    let white = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 240 && data[i + 1] > 200 && data[i + 2] < 100) yellow++;
-      if (data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) white++;
-    }
-    return { yellow, white };
-  }, Buffer.concat(chunks).toString('base64'));
-  expect(colors.yellow).toBeGreaterThan(100);
-  expect(colors.white).toBeGreaterThan(100);
   await page.clock.setFixedTime(new Date('2026-12-22T05:35:00Z'));
   await expect.poll(() => status.textContent()).not.toBe(original);
   await page.locator('#iss-toggle').uncheck();
