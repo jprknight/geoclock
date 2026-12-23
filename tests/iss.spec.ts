@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js';
 import { issElements, issFeed } from './fixtures';
+import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
@@ -77,6 +79,34 @@ test('ISS dots continue to both map edges when the track crosses the seam', asyn
     });
   });
   expect(edges).toEqual([true, true]);
+});
+
+test('ISS track continues beyond the International Date Line crossing', async ({ page }) => {
+  const instant = new Date('2026-12-23T01:42:35Z');
+  await page.clock.setFixedTime(instant);
+  await page.route(issFeed, (route) => route.fulfill({ contentType: 'text/plain', body: issElements }));
+  await page.goto('./');
+  await expect(page.locator('#iss-status')).toContainText('ISS estimated position:');
+
+  const record = twoline2satrec(...issElements.split('\n').slice(1) as [string, string]);
+  const future = new Date(instant.getTime() + 48 * 60_000);
+  const propagated = propagate(record, future);
+  if (!propagated.position) throw new Error('Expected the future ISS position to be available');
+  const point = eciToGeodetic(propagated.position, gstime(future));
+  const expected = {
+    x: mapFractionAtLongitude(degreesLong(point.longitude), solarPosition(instant).longitude) * 1440,
+    y: (90 - degreesLat(point.latitude)) / 180 * 720,
+  };
+  const yellowPixels = await page.locator('#iss-track').evaluate((canvas: HTMLCanvasElement, { x, y }) => {
+    const ctx = canvas.getContext('2d')!;
+    const pixels = ctx.getImageData(Math.round(x) - 16, Math.round(y) - 16, 32, 32).data;
+    let yellow = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 200 && pixels[i + 1] > 150 && pixels[i + 2] < 120 && pixels[i + 3] > 0) yellow++;
+    }
+    return yellow;
+  }, expected);
+  expect(yellowPixels).toBeGreaterThan(2);
 });
 
 test('unavailable or outdated orbital elements are not shown as a live position', async ({ page }) => {

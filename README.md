@@ -10,7 +10,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - WebGL 2 Earth rendering that adapts its quality profile to the display and measured GPU time, up to 3840 x 1920; Canvas 2D remains available as a 1440 x 720 fallback.
 - A moving, sun-centered map with a prominent orange International Date Line and local and UTC clocks.
 - Hover or tap the map for the approximate time zone's local civil time, DST, and date.
-- The estimated ISS position and a dotted yellow ground track for the preceding and following 45 minutes, switchable in About.
+- The estimated ISS position and a dotted yellow ground track for the preceding and following 60 minutes, switchable in About.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Optional city lights, adjustable nighttime brightness, locally remembered settings.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
@@ -35,7 +35,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
-| ISS marker and ground track | SGP4 estimate for the current time, with 45 minutes of past and future track | Calculated from CelesTrak orbital elements, not a live observation; uncertainty increases as elements age |
+| ISS marker and ground track | SGP4 estimate for the current time, with 60 minutes of past and future track | Calculated from CelesTrak orbital elements, not a live observation; uncertainty increases as elements age |
 
 Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
 

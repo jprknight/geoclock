@@ -133,7 +133,7 @@ export function initIssLayer(notify: (message: string) => void) {
         ctx.lineCap = 'round';
         ctx.setLineDash([scale, 7 * scale]);
         const track: [longitude: number, latitude: number][] = [];
-        for (let minute = -45; minute <= 45; minute++) {
+        for (let minute = -60; minute <= 60; minute++) {
           const point = position(record, new Date(date.getTime() + minute * 60_000));
           track.push([point.longitude, point.latitude]);
         }
