@@ -2,6 +2,7 @@ import { element } from './dom';
 import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
+import { initStormSatellite } from './storm-satellite';
 
 const REFRESH_MS = 15 * 60_000;
 const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
@@ -46,6 +47,8 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   const close = element<HTMLButtonElement>('storm-close');
   const panelStatus = element('storm-panel-status');
   const list = element('storm-reports');
+  const satellite = initStormSatellite();
+  const satellitePlayer = element('storm-satellite');
   let enabled = false;
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +73,8 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
 
   function selectStorm(id?: string) {
     selectedStormId = id;
+    const selected = visibleStorms.find((storm) => storm.id === id);
+    satellite.select(selected, selected ? element(`storm-satellite-${selected.id}`) : undefined);
     overlay.querySelectorAll('.storm-marker').forEach((marker, index) => {
       if (visibleStorms[index].id === id) marker.setAttribute('aria-current', 'true');
       else marker.removeAttribute('aria-current');
@@ -132,7 +137,9 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       links.className = 'storm-sources';
       links.append(sourceLink('NASA EONET record', `https://eonet.gsfc.nasa.gov/api/v3/events/${storm.id}`));
       for (const { label, url } of storm.sources) links.append(sourceLink(label, url));
-      item.append(heading, details, links);
+      const satelliteSlot = document.createElement('div');
+      satelliteSlot.id = `storm-satellite-${storm.id}`;
+      item.append(heading, details, satelliteSlot, links);
       let history: HTMLDetailsElement | undefined;
       if (storm.track.length > 1) {
         history = document.createElement('details');
@@ -166,7 +173,10 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       if (storm.id === selectedStormId) returnFocus = marker;
     }
     selectStorm(storms.some(({ id }) => id === selectedStormId) ? selectedStormId : undefined);
-    if (reportHadFocus) close.focus();
+    if (reportHadFocus) {
+      if (active instanceof HTMLElement && satellitePlayer.contains(active) && !satellitePlayer.hidden) active.focus();
+      else close.focus();
+    }
     if (markerHadFocus) toggle.focus();
   }
 

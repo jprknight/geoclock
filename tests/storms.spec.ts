@@ -131,3 +131,54 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   await context.setOffline(false);
   await expect(page.getByRole('button', { name: 'Hurricane Ada' })).toBeVisible();
 });
+
+test('the selected GOES-West cyclone loads a bounded, timestamped loop on demand', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-23T16:34:00Z') });
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 678;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#5696d3';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await page.route(feed, (route) => route.fulfill({ json: { events: [{
+    ...report('2026-12-23T06:00:00Z'),
+    title: 'Tropical Cyclone 08P',
+    geometry: [
+      { type: 'Point', coordinates: [-148.6, -12.5], date: '2026-12-23T06:00:00Z' },
+      { type: 'Point', coordinates: [-148.2, -12], date: '2026-12-23T00:00:00Z' },
+    ],
+  }] } }));
+  const downloads: string[] = [];
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => {
+    const url = route.request().url();
+    downloads.push(url);
+    if (url.includes('20263571430_')) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(image, 'base64') });
+  });
+  await page.goto('./');
+  await page.getByRole('radio', { name: 'Storms', exact: true }).check();
+  await page.getByRole('button', { name: 'Tropical Cyclone 08P' }).press('Enter');
+  const track = page.locator('#storm-track');
+  await expect(track).toBeVisible();
+  expect(downloads).toEqual([]);
+  await page.getByRole('button', { name: 'Play satellite loop' }).click();
+  const pause = page.getByRole('button', { name: 'Pause satellite loop' });
+  await expect(pause).toBeVisible();
+  await expect(page.locator('#storm-satellite-figure')).toBeVisible();
+  await expect(page.locator('#storm-satellite-status')).toContainText('6 frames');
+  await expect(track).toBeVisible();
+  expect(downloads).toHaveLength(7);
+  expect(downloads.at(-1)).toContain('20263571610_GOES18-ABI-FD-13-678x678.jpg');
+  const time = page.locator('#storm-satellite-time');
+  const first = await time.getAttribute('datetime');
+  await expect(time).not.toHaveAttribute('datetime', first!);
+  await pause.click();
+  const paused = await time.getAttribute('datetime');
+  await page.clock.runFor(1000);
+  await expect(time).toHaveAttribute('datetime', paused!);
+  await page.keyboard.press('Escape');
+  await expect(track).toBeHidden();
+  await expect(page.locator('#storm-satellite-figure')).toBeHidden();
+});

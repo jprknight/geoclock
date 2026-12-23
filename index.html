@@ -69,6 +69,14 @@
         <div class="panel-heading"><h2 id="storm-heading">Tropical cyclone reports</h2><button id="storm-close" aria-label="Close storm reports">Close</button></div>
         <p id="storm-panel-status"></p>
         <ul id="storm-reports"></ul>
+        <div id="storm-satellite" hidden>
+          <button type="button" id="storm-satellite-toggle">Play satellite loop</button>
+          <p id="storm-satellite-status" role="status"></p>
+          <figure id="storm-satellite-figure" hidden>
+            <canvas id="storm-satellite-image" role="img" aria-label="Infrared satellite imagery cropped around the reported cyclone location"></canvas>
+            <figcaption><time id="storm-satellite-time"></time><br>NOAA GOES-West infrared (Band 13). Colors show cloud-top temperatures, not rain or wind.</figcaption>
+          </figure>
+        </div>
         <p>NASA EONET may be delayed or incomplete. The track connects reported positions from the last 48 hours; it does not show the exact path between reports, a storm footprint, or a forecast. For official advisories, see the <a href="https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs" target="_blank" rel="noopener noreferrer">WMO's regional centers</a>.</p>
       </section>
       <section id="about" class="panel" aria-labelledby="about-heading" hidden>

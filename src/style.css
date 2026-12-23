@@ -102,6 +102,9 @@ a { color: #a4ead6; font-size: inherit; }
 #storm-reports details { margin-bottom: 12px; color: #a7bac5; font-size: 12px; line-height: 1.7; }
 #storm-reports summary { cursor: pointer; }
 .storm-sources { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+#storm-satellite-status:empty { display: none; }
+#storm-satellite-figure { margin: 8px 0; color: #a7bac5; font-size: 11px; line-height: 1.5; }
+#storm-satellite-image { display: block; width: min(100%, 240px); height: auto; margin-bottom: 4px; border-radius: 4px; }
 .check { display: flex !important; align-items: center; gap: 8px; }
 .check input { accent-color: #a4ead6; }
 .shortcuts { line-height: 2.4 !important; }
