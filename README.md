@@ -35,7 +35,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
-| ISS marker and ground track | SGP4 estimate for the current time, with 30 minutes of past and 60 minutes of future track | Calculated from CelesTrak orbital elements, not a live observation; uncertainty increases as elements age |
+| ISS marker and ground track | SGP4 estimate for the current time, with 30 minutes of past and 60 minutes of future track | Calculated from CelesTrak or Where the ISS at? orbital elements, not a live observation; uncertainty increases as elements age |
 
 Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
 
@@ -53,7 +53,7 @@ The priority is an uncluttered Earth display with clear data provenance and offl
 
 ## ISS
 
-The ISS layer starts enabled and can be turned off in **About**. It fetches orbital elements from CelesTrak every 30 minutes and uses satellite.js to estimate the ground track and position. About shows the element epoch and approximate coordinates. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
+The ISS layer starts enabled and can be turned off in **About**. It fetches orbital elements from CelesTrak every 30 minutes, trying the [Where the ISS at? TLE API](https://wheretheiss.at/w/developer) if the primary feed fails, and uses satellite.js to estimate the ground track and position. About shows the source, element epoch, and approximate coordinates. A refresh warning appears only if both feeds fail. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
 
 ## Develop
 

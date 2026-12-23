@@ -235,7 +235,7 @@ element('screenshot').onclick = () => {
     'NASA Blue Marble seasonal atlas (2004) / Black Marble night lights (2016). Not live weather.',
     'Date Line: Natural Earth. Time-zone lookup: Timezone Boundary Builder / OpenStreetMap contributors (ODbL).',
     ...(element('iss-status').textContent?.startsWith('ISS estimated position:')
-      ? ['ISS estimated ground track: CelesTrak orbital elements / satellite.js.'] : []),
+      ? ['ISS estimated ground track: CelesTrak / Where the ISS at? orbital elements / satellite.js.'] : []),
     ...(settings.oceanRelief ? ['Ocean-floor relief: NOAA NCEI ETOPO 2022.'] : []),
     ...(markers.length ? ['Storm markers: NASA EONET reported positions, not storm footprints or forecasts.'] : []),
     ...(cityMarkers.length ? ["City clocks use each city's IANA time zone."] : []),

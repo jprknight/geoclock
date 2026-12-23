@@ -4,6 +4,7 @@ import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 
 export const ISS_FEED = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
+const ISS_FALLBACK_FEED = 'https://api.wheretheiss.at/v1/satellites/25544/tles?format=text';
 const REFRESH_MS = 30 * 60_000;
 const MAX_AGE_MS = 3 * 86_400_000;
 
@@ -43,6 +44,7 @@ export function initIssLayer(notify: (message: string) => void) {
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let fetchError = '';
+  let source = 'cached orbital elements';
   let lastSecond = NaN;
   let lastCenter = NaN;
 
@@ -55,21 +57,34 @@ export function initIssLayer(notify: (message: string) => void) {
     if (!enabled) return;
     request = new AbortController();
     const active = request;
-    const timeout = setTimeout(() => active.abort(), 15_000);
     try {
-      const response = await fetch(ISS_FEED, { signal: active.signal });
-      if (!response.ok) throw new Error(`CelesTrak returned HTTP ${response.status}.`);
-      const text = await response.text();
-      const next = parseElements(text);
-      if (Math.abs(Date.now() - (next.jdsatepoch - 2440587.5) * 86_400_000) > MAX_AGE_MS) {
-        throw new Error('CelesTrak orbital elements are too old or have a future epoch.');
+      const failures: unknown[] = [];
+      for (const [url, provider] of [[ISS_FEED, 'CelesTrak'], [ISS_FALLBACK_FEED, 'Where the ISS at?']]) {
+        try {
+          const response = await fetch(url, {
+            signal: AbortSignal.any([active.signal, AbortSignal.timeout(15_000)]),
+          });
+          if (!response.ok) throw new Error(`${provider} returned HTTP ${response.status}.`);
+          const text = await response.text();
+          const next = parseElements(text);
+          if (Math.abs(Date.now() - (next.jdsatepoch - 2440587.5) * 86_400_000) > MAX_AGE_MS) {
+            throw new Error(`${provider} orbital elements are too old or have a future epoch.`);
+          }
+          if (!enabled || request !== active) return;
+          record = next;
+          source = provider;
+          fetchError = '';
+          lastSecond = NaN;
+          try { localStorage.setItem('geoclock-iss-elements', text); }
+          catch (cause) { console.warn('ISS orbital elements could not be cached.', cause); }
+          return;
+        } catch (cause) {
+          if (!enabled || request !== active) return;
+          console.warn(`${provider} ISS feed unavailable.`, cause);
+          failures.push(cause);
+        }
       }
-      if (!enabled || request !== active) return;
-      record = next;
-      fetchError = '';
-      lastSecond = NaN;
-      try { localStorage.setItem('geoclock-iss-elements', text); }
-      catch (cause) { console.warn('ISS orbital elements could not be cached.', cause); }
+      throw new AggregateError(failures, 'All ISS orbital-element feeds failed.');
     } catch (cause) {
       if (!enabled || request !== active) return;
       fetchError = 'Unable to refresh ISS orbital elements.';
@@ -77,7 +92,6 @@ export function initIssLayer(notify: (message: string) => void) {
       setStatus(`${fetchError} ${record ? 'Using cached elements if recent enough.' : 'ISS position unavailable.'}`);
       notify(fetchError);
     } finally {
-      clearTimeout(timeout);
       if (enabled && request === active) timer = setTimeout(() => { void refresh(); }, REFRESH_MS);
     }
   }
@@ -101,7 +115,7 @@ export function initIssLayer(notify: (message: string) => void) {
       console.warn('Cached ISS elements could not be restored.', cause);
     }
     lastSecond = NaN;
-    setStatus('Loading ISS orbital elements from CelesTrak.');
+    setStatus('Loading ISS orbital elements.');
     void refresh();
   }
 
@@ -154,7 +168,7 @@ export function initIssLayer(notify: (message: string) => void) {
         ctx.strokeText('ISS', x + (x > canvas.width - 35 * scale ? -31 : 9) * scale, y - 6 * scale);
         ctx.fillText('ISS', x + (x > canvas.width - 35 * scale ? -31 : 9) * scale, y - 6 * scale);
         const coords = `${Math.abs(point.latitude).toFixed(1)}°${point.latitude >= 0 ? 'N' : 'S'}, ${Math.abs(point.longitude).toFixed(1)}°${point.longitude >= 0 ? 'E' : 'W'}`;
-        setStatus(`ISS estimated position: ${coords}. Orbital elements epoch ${new Date(epoch).toISOString()}. ${age > 86_400_000 ? 'Elements are over one day old. ' : ''}${fetchError}`.trim());
+        setStatus(`ISS estimated position: ${coords}. Orbital elements epoch ${new Date(epoch).toISOString()}. Source: ${source}. ${age > 86_400_000 ? 'Elements are over one day old. ' : ''}${fetchError}`.trim());
       } catch (cause) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         setStatus('ISS position could not be calculated from the current orbital elements.');

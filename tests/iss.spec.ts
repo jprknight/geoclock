@@ -4,8 +4,28 @@ import { issElements, issFeed } from './fixtures';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://api.wheretheiss.at/v1/satellites/25544/tles?format=text', (route) => route.abort());
   await page.route('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms',
     (route) => route.fulfill({ json: { events: [] } }));
+});
+
+test('a blocked primary ISS feed falls back without a user-facing failure', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T05:30:00Z'));
+  await page.route(issFeed, (route) => route.fulfill({ status: 403 }));
+  await page.route('https://api.wheretheiss.at/v1/satellites/25544/tles?format=text',
+    (route) => route.fulfill({ contentType: 'text/plain', body: issElements }));
+  const warnings: string[] = [];
+  await page.exposeFunction('captureNotice', (text: string) => warnings.push(text));
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const text = document.querySelector('#notice')?.textContent;
+      if (text) void (window as Window & { captureNotice: (text: string) => Promise<void> }).captureNotice(text);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.goto('./');
+  await expect(page.locator('#iss-status')).toContainText('Source: Where the ISS at?');
+  await expect(page.locator('#iss-track')).toBeVisible();
+  expect(warnings.filter((text) => text.includes('Unable to refresh ISS'))).toEqual([]);
 });
 
 test('ISS position and dotted ground track update and can be disabled', async ({ page }) => {
