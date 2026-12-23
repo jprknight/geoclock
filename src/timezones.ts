@@ -29,7 +29,6 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
   const secondZones: number[] = [];
   const outputPixels: number[] = [];
   const addEdge = (first: number, second: number, output: number) => {
-    if (!data[first + 2] || !data[second + 2]) return;
     const a = data[first] * 256 + data[first + 1];
     const b = data[second] * 256 + data[second + 1];
     if (!a || !b || a === b) return;
@@ -51,31 +50,33 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
   raster.height = HEIGHT / 2;
   canvas.width = 1440;
   canvas.height = 720;
-  let lastDay = NaN;
+  let lastMinute = NaN;
+  let lastOffsets = '';
 
   function updateLines(date: Date) {
-    const day = Math.floor(date.getTime() / 86_400_000);
-    if (day === lastDay) return;
-    lastDay = day;
-    const start = day * 86_400_000;
-    const signatures = zones.map((zone) => {
-      if (!zone) return '';
+    const minute = Math.floor(date.getTime() / 60_000);
+    if (minute === lastMinute) return;
+    lastMinute = minute;
+    const offsets = zones.map((zone) => {
+      if (!zone) return undefined;
       try {
         const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
-        const offsets: string[] = [];
-        for (let days = 0; days <= 371; days += 7) {
-          const parts = format.formatToParts(new Date(start + days * 86_400_000));
-          offsets.push(parts.find((part) => part.type === 'timeZoneName')?.value ?? '');
-        }
-        return offsets.join('|');
+        const offset = format.formatToParts(date).find((part) => part.type === 'timeZoneName')?.value;
+        if (!offset) throw new Error('The browser did not provide a UTC offset.');
+        return offset;
       } catch (cause) {
-        console.warn(`Time-zone rules unavailable for ${zone}.`, cause);
-        return `unsupported:${zone}`;
+        console.warn(`Current UTC offset unavailable for ${zone}; its boundaries are not drawn.`, cause);
+        return undefined;
       }
     });
+    const version = JSON.stringify(offsets);
+    if (version === lastOffsets) return;
+    lastOffsets = version;
     const lines = rasterContext.createImageData(WIDTH / 2, HEIGHT / 2);
     for (let i = 0; i < firstZones.length; i++) {
-      if (signatures[firstZones[i]] === signatures[secondZones[i]]) continue;
+      const firstOffset = offsets[firstZones[i]];
+      const secondOffset = offsets[secondZones[i]];
+      if (!firstOffset || !secondOffset || firstOffset === secondOffset) continue;
       const output = outputPixels[i];
       lines.data[output] = 220;
       lines.data[output + 1] = 225;

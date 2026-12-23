@@ -69,7 +69,7 @@ test('map clicks report the geographic longitude beneath the rolled map', async 
   await expect(page.locator('#location')).toContainText(`Sun altitude ${solarElevation(0, longitude, sun).toFixed(1)}°`);
 });
 
-test('geographic boundaries distinguish neighboring civil zones and show the date line', async ({ page }) => {
+test('current-offset boundaries span land and oceans without dividing places showing the same time', async ({ page }) => {
   const instant = new Date('2026-07-10T17:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -110,23 +110,35 @@ test('geographic boundaries distinguish neighboring civil zones and show the dat
     return {
       arizona: count(32.5, -109.125),
       franceGermany: count(48.5, 7.875),
-      atlantic: count(35, -30),
+      atlanticBoundary: count(35, -37.5),
+      atlanticInterior: count(35, -30),
     };
   }, solarPosition(instant).longitude);
   expect(counts.arizona).toBeGreaterThan(0);
   expect(counts.franceGermany).toBe(0);
-  expect(counts.atlantic).toBe(0);
-  const winter = new Date('2026-01-02T15:00:00Z');
-  await page.clock.setFixedTime(winter);
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(() => page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement, center) => {
-    const longitude = -109.125;
-    const offset = ((longitude - center + 540) % 360 + 360) % 360 - 180;
-    const x = Math.round((offset + 180) / 360 * canvas.width);
-    const y = Math.round((90 - 32.5) / 180 * canvas.height);
-    const pixels = canvas.getContext('2d')!.getImageData(x - 3, y - 3, 7, 7).data;
-    return pixels.some((value, i) => i % 4 === 3 && value > 0);
-  }, solarPosition(winter).longitude)).toBe(true);
+  expect(counts.atlanticBoundary).toBeGreaterThan(0);
+  expect(counts.atlanticInterior).toBe(0);
+  for (const [timestamp, boundaryVisible] of [
+    ['2026-03-08T08:59:00Z', false],
+    ['2026-03-08T09:01:00Z', true],
+  ] as const) {
+    const date = new Date(timestamp);
+    const center = solarPosition(date).longitude;
+    await page.clock.setFixedTime(date);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const london = page.getByRole('button', { name: 'Local time in London', exact: true, includeHidden: true });
+    await expect.poll(() => london.evaluate((marker) => Number.parseFloat(marker.style.left)))
+      .toBeCloseTo(mapFractionAtLongitude(-0.125278, center) * 100, 4);
+    const visible = await page.locator('#timezone-boundaries').evaluate((canvas: HTMLCanvasElement, longitudeAtCenter) => {
+      const longitude = -109.125;
+      const offset = ((longitude - longitudeAtCenter + 540) % 360 + 360) % 360 - 180;
+      const x = Math.round((offset + 180) / 360 * canvas.width);
+      const y = Math.round((90 - 32.5) / 180 * canvas.height);
+      const pixels = canvas.getContext('2d')!.getImageData(x - 3, y - 3, 7, 7).data;
+      return pixels.some((value, i) => i % 4 === 3 && value > 0);
+    }, center);
+    expect(visible).toBe(boundaryVisible);
+  }
 });
 
 test('major-city dots align with their coordinates on the map and in PNG exports', async ({ page }) => {
