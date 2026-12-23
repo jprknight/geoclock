@@ -89,6 +89,37 @@ test('renderer selects a supported adaptive profile up to 4K', async ({ page }) 
   }
 });
 
+test('WebGL draws north-up Earth textures', async ({ page }) => {
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'red';
+    ctx.fillRect(0, 0, 32, 8);
+    ctx.fillStyle = 'blue';
+    ctx.fillRect(0, 8, 32, 8);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.route(/\/textures\/\d{2}\.jpg$/, (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(image, 'base64') }));
+  await page.clock.setFixedTime(new Date('2026-03-20T12:00:00Z'));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#render-quality')).toContainText('WebGL 2');
+  const [north, south] = await page.locator('#earth').evaluate((canvas) => {
+    const map = canvas as HTMLCanvasElement;
+    const gl = map.getContext('webgl2')!;
+    return [0.75, 0.25].map((fraction) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(Math.floor(map.width / 2), Math.floor(map.height * fraction), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return Array.from(pixel);
+    });
+  });
+  expect(north[0]).toBeGreaterThan(north[2]);
+  expect(south[2]).toBeGreaterThan(south[0]);
+});
+
 test('Canvas 2D fallback keeps the bounded 1440 profile', async ({ page }) => {
   await page.addInitScript(
     "const getContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(type, ...options) { if (type === 'webgl2') return null; return getContext.call(this, type, ...options); };",

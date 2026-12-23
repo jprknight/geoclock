@@ -203,16 +203,15 @@ export class EarthRenderer {
     const task = (async () => {
       const response = await fetch(`${import.meta.env.BASE_URL}textures/${path}`);
       if (!response.ok) throw new Error(`${label} could not be loaded (${response.status}). Reconnect and reload.`);
-      const image = await createImageBitmap(await response.blob());
+      // WebGL ignores UNPACK_FLIP_Y_WEBGL for ImageBitmap uploads.
+      const image = await createImageBitmap(await response.blob(), { imageOrientation: 'flipY' });
       const texture = gl.createTexture();
       if (!texture) {
         image.close();
         throw new Error('WebGL could not allocate a texture. Try a lower display resolution.');
       }
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
