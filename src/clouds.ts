@@ -1,76 +1,30 @@
 import { element } from './dom';
 
-const CLOUD_PRODUCT = 'MODIS_Aqua_Cloud_Fraction_Day';
-const SERVICE = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
-const PALETTE = 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_Cloud_Fraction.xml';
-const WIDTH = 2048;
-const HEIGHT = 1024;
-const DAY = 86_400_000;
-const REFRESH_MS = 30 * 60_000;
+const CLOUD_PRODUCT = 'SatCORPS-GCC-GEO-LEO-v2-cloud-mask-bt10.8';
+const FRESHNESS = 'https://satcorps.larc.nasa.gov/api/zarr/api/datastores/gcc_geo_leo/freshness';
+const SERVICE = 'https://satcorps.larc.nasa.gov/api/zarr/datasets/gcc_geo_leo_spatial/wms';
+const WIDTH = 1024;
+const HEIGHT = 512;
+const HOUR = 3_600_000;
+const REFRESH_MS = 15 * 60_000;
 const BASE = new URL(import.meta.env.BASE_URL, location.href);
-const CACHE = `geoclock-clouds-v1-${BASE.href}`;
+const CACHE = `geoclock-clouds-v2-${BASE.href}`;
 const CACHE_KEY = new URL('cloud-observation', BASE).href;
 
-function xmlDocument(text: string): Document {
-  const document = new DOMParser().parseFromString(text, 'application/xml');
-  if (document.querySelector('parsererror')) throw new Error('NASA cloud metadata is invalid.');
-  return document;
-}
-
-function dateMilliseconds(value: string): number {
-  const time = Date.parse(`${value}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value) || !Number.isFinite(time)
-    || new Date(time).toISOString().slice(0, 10) !== value) {
-    throw new Error('NASA cloud observation date is invalid.');
+function observationTime(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:00:00(?:\.0+)?Z$/u.test(value)) {
+    throw new Error('NASA cloud composite time is invalid.');
   }
-  return time;
-}
-
-function cloudObservationDate(metadata: Document, now: number): string {
-  const layer = Array.from(metadata.getElementsByTagNameNS('*', 'Layer')).find((candidate) =>
-    Array.from(candidate.children).some((child) => child.localName === 'Name' && child.textContent === CLOUD_PRODUCT));
-  const dimension = layer && Array.from(layer.children).find((child) =>
-    child.localName === 'Dimension' && child.getAttribute('name') === 'time');
-  if (!dimension?.textContent) throw new Error('NASA cloud observation dates are unavailable.');
-
-  // Avoid the still-in-progress UTC day; do not invent a per-pixel observation time.
-  const cutoff = Math.floor(now / DAY) * DAY - DAY;
-  let latest = -Infinity;
-  for (const period of dimension.textContent.trim().split(',')) {
-    const [start, end, step] = period.trim().split('/');
-    const first = dateMilliseconds(start);
-    if (end === undefined) {
-      if (first <= cutoff) latest = Math.max(latest, first);
-    } else {
-      if (step !== 'P1D') throw new Error('NASA cloud observation interval is unsupported.');
-      const last = dateMilliseconds(end);
-      if (last < first) throw new Error('NASA cloud observation interval is invalid.');
-      if (first <= cutoff) latest = Math.max(latest, Math.min(last, cutoff));
-    }
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds) || milliseconds > Date.now()
+    || new Date(milliseconds).toISOString().slice(0, 19) !== value.slice(0, 19)) {
+    throw new Error('NASA cloud composite time is invalid or in the future.');
   }
-  if (!Number.isFinite(latest)) throw new Error('NASA has no completed daily cloud observations available.');
-  return new Date(latest).toISOString().slice(0, 10);
-}
-
-function cloudPalette(text: string): Map<number, number> {
-  const palette = new Map<number, number>();
-  for (const entry of xmlDocument(text).getElementsByTagNameNS('*', 'ColorMapEntry')) {
-    if (entry.getAttribute('transparent') === 'true' || entry.getAttribute('nodata') === 'true') continue;
-    const channels = entry.getAttribute('rgb')?.split(',').map(Number);
-    const value = Number(entry.getAttribute('value'));
-    if (!channels || channels.length !== 3 || channels.some((channel) =>
-      !Number.isInteger(channel) || channel < 0 || channel > 255)
-      || !entry.hasAttribute('value') || !Number.isFinite(value) || value < 0 || value > 100) {
-      throw new Error('NASA cloud-fraction palette is invalid.');
-    }
-    palette.set(channels[0] * 65536 + channels[1] * 256 + channels[2], value / 100);
-  }
-  if (!palette.size) throw new Error('NASA cloud-fraction palette is unavailable.');
-  return palette;
+  return new Date(milliseconds).toISOString();
 }
 
 async function fetched(url: string, signal: AbortSignal): Promise<Response> {
-  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]) });
   if (!response.ok) throw new Error(`NASA cloud service returned HTTP ${response.status}.`);
   return response;
 }
@@ -114,12 +68,13 @@ export function initCloudLayer(notify: (message: string) => void) {
   let declination = 0;
   let nightBrightness = 0.1;
   let generation = 0;
+  let storeQueue = Promise.resolve();
 
   function updateStatus() {
     const offline = !navigator.onLine;
-    const stale = observed && (offline || refreshError || Date.now() >= dateMilliseconds(observed) + 2 * DAY);
+    const stale = observed && (offline || refreshError || Date.now() >= Date.parse(observed) + 4 * HOUR);
     const message = !enabled ? 'Satellite clouds are off.'
-      : observed ? `Satellite clouds: observed ${observed} UTC (daily composite; times vary)${stale ? ' · Stale' : ''}${offline ? ' · Offline' : ''}${refreshError ? ` · ${refreshError}` : ''}${cacheError ? ` · ${cacheError}` : ''}`
+      : observed ? `Satellite clouds: ${observed.slice(0, 16).replace('T', ' ')} UTC composite (observation times vary)${stale ? ' · Stale' : ''}${offline ? ' · Offline' : ''}${refreshError ? ` · ${refreshError}` : ''}${cacheError ? ` · ${cacheError}` : ''}`
         : refreshError || (offline ? 'Satellite clouds unavailable offline; no cached image.' : 'Loading NASA satellite clouds...');
     if (status.textContent !== message) status.textContent = message;
     if (badge.textContent !== message) badge.textContent = message;
@@ -146,7 +101,7 @@ export function initCloudLayer(notify: (message: string) => void) {
         const t = Math.max(0, Math.min(1, (sine + 0.105) / 0.157));
         const daylight = t * t * (3 - 2 * t);
         mask.data[(y * illumination.width + x) * 4 + 3] =
-          Math.round(255 * (nightBrightness + (1 - nightBrightness) * daylight));
+          Math.round(255 * (Math.max(0.35, nightBrightness) + (1 - Math.max(0.35, nightBrightness)) * daylight));
       }
     }
     lighting.putImageData(mask, 0, 0);
@@ -161,8 +116,8 @@ export function initCloudLayer(notify: (message: string) => void) {
       const cache = await caches.open(CACHE);
       const saved = await cache.match(CACHE_KEY);
       if (!saved) return;
-      const date = saved.headers.get('X-Cloud-Observation-Date') ?? '';
-      if (saved.headers.get('X-Cloud-Product') !== CLOUD_PRODUCT || dateMilliseconds(date) > Date.now()) {
+      const date = observationTime(saved.headers.get('X-Cloud-Observation-Time'));
+      if (saved.headers.get('X-Cloud-Product') !== CLOUD_PRODUCT) {
         throw new Error('Cached cloud observation metadata is invalid.');
       }
       const restored = await imageCanvas(await saved.blob());
@@ -179,19 +134,20 @@ export function initCloudLayer(notify: (message: string) => void) {
     }
   }
 
-  async function store(next: HTMLCanvasElement, date: string) {
+  async function store(next: HTMLCanvasElement, date: string, active: AbortController) {
     try {
       const blob = await new Promise<Blob>((resolve, reject) => {
         next.toBlob((result) => result ? resolve(result) : reject(new Error('Cloud image could not be encoded.')), 'image/png');
       });
       const cache = await caches.open(CACHE);
+      if (!enabled || request !== active || active.signal.aborted) return;
       await cache.put(CACHE_KEY, new Response(blob, { headers: {
-        'Content-Type': 'image/png', 'X-Cloud-Observation-Date': date, 'X-Cloud-Product': CLOUD_PRODUCT,
+        'Content-Type': 'image/png', 'X-Cloud-Observation-Time': date, 'X-Cloud-Product': CLOUD_PRODUCT,
       } }));
-      cacheError = '';
+      if (enabled && request === active) cacheError = '';
     } catch (cause) {
-      cacheError = 'Cloud image could not be saved for offline use';
-      console.warn(cacheError, cause);
+      console.warn('Cloud image could not be saved for offline use.', cause);
+      if (enabled && request === active) cacheError = 'Cloud image could not be saved for offline use';
     }
   }
 
@@ -202,39 +158,58 @@ export function initCloudLayer(notify: (message: string) => void) {
     const active = new AbortController();
     request = active;
     try {
-      const metadataUrl = `${SERVICE}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities`;
-      const metadata = xmlDocument(await (await fetched(metadataUrl, active.signal)).text());
-      const date = cloudObservationDate(metadata, Date.now());
+      const metadata: unknown = await (await fetched(FRESHNESS, active.signal)).json();
+      if (!metadata || typeof metadata !== 'object' || !('status' in metadata) || metadata.status !== 'ready'
+        || !('latest_spatial_data_time' in metadata)) throw new Error('NASA cloud availability is unknown.');
+      const date = observationTime(metadata.latest_spatial_data_time);
       if (observed && date < observed) throw new Error('NASA cloud feed is older than the retained observation.');
       if (date !== observed || !image) {
         const parameters = new URLSearchParams({
-          SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: CLOUD_PRODUCT, STYLES: '',
-          CRS: 'EPSG:4326', BBOX: '-90,-180,90,180', WIDTH: String(WIDTH), HEIGHT: String(HEIGHT),
+          SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', STYLES: 'raster/gray',
+          CRS: 'CRS:84', BBOX: '-180,-90,180,90', WIDTH: String(WIDTH), HEIGHT: String(HEIGHT),
           FORMAT: 'image/png', TRANSPARENT: 'TRUE', TIME: date,
         });
-        const [response, paletteResponse] = await Promise.all([
-          fetched(`${SERVICE}?${parameters}`, active.signal), fetched(PALETTE, active.signal),
-        ]);
-        const palette = cloudPalette(await paletteResponse.text());
-        const next = await imageCanvas(await response.blob());
-        const nextContext = next.getContext('2d')!;
+        const map = async (layer: string, range: string) => {
+          const query = new URLSearchParams(parameters);
+          query.set('LAYERS', layer);
+          query.set('COLORSCALERANGE', range);
+          const response = await fetched(`${SERVICE}?${query}`, active.signal);
+          if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('image/png')) {
+            throw new Error('NASA returned an invalid cloud image.');
+          }
+          return imageCanvas(await response.blob());
+        };
+        const [next, thermal] = await Promise.all([map('cloud_mask', '0,1'), map('BT_10.8um', '200,300')]);
+        const nextContext = next.getContext('2d', { willReadFrequently: true })!;
+        const thermalContext = thermal.getContext('2d', { willReadFrequently: true })!;
         const pixels = nextContext.getImageData(0, 0, WIDTH, HEIGHT);
+        const temperatures = thermalContext.getImageData(0, 0, WIDTH, HEIGHT).data;
         let valid = 0;
+        let overlap = 0;
         for (let i = 0; i < pixels.data.length; i += 4) {
           if (!pixels.data[i + 3]) continue;
-          const value = palette.get(pixels.data[i] * 65536 + pixels.data[i + 1] * 256 + pixels.data[i + 2]);
-          if (value === undefined) throw new Error('NASA cloud image does not match its published palette.');
+          const cloud = pixels.data[i] === 255 && pixels.data[i + 1] === 255 && pixels.data[i + 2] === 255;
+          const clear = pixels.data[i] === 144 && pixels.data[i + 1] === 238 && pixels.data[i + 2] === 144;
+          if (!cloud && !clear) throw new Error('NASA cloud mask colors have changed.');
           valid++;
+          const temperatureAvailable = temperatures[i + 3] > 0;
+          if (temperatureAvailable) overlap++;
+          if (temperatureAvailable && (temperatures[i] !== temperatures[i + 1] || temperatures[i] !== temperatures[i + 2])) {
+            throw new Error('NASA infrared image is not grayscale.');
+          }
+          // Emphasize colder cloud tops; warm clouds and missing retrievals remain transparent.
+          const strength = cloud && temperatureAvailable ? Math.max(0, Math.min(1, (190 - temperatures[i]) / 95)) : 0;
           pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 255;
-          pixels.data[i + 3] = Math.round(pixels.data[i + 3] * value * 0.55);
+          pixels.data[i + 3] = Math.round(pixels.data[i + 3] * temperatures[i + 3] / 255 * strength * 0.6);
         }
-        if (!valid) throw new Error('NASA cloud image has no observation coverage.');
+        if (!valid || !overlap) throw new Error('NASA cloud images have no overlapping observation coverage.');
         nextContext.putImageData(pixels, 0, 0);
         if (!enabled || request !== active || active.signal.aborted) return;
         image = next;
         observed = date;
         render();
-        await store(next, date);
+        storeQueue = storeQueue.then(() => store(next, date, active));
+        await storeQueue;
       }
       if (!enabled || request !== active || active.signal.aborted) return;
       refreshError = '';
@@ -297,7 +272,8 @@ export function initCloudLayer(notify: (message: string) => void) {
     get caption(): string[] {
       return enabled && image ? [
         status.textContent ?? '',
-        'NASA GIBS / Aqua MODIS cloud fraction (white opacity), not a photograph. Gaps are unobserved, not clear sky.',
+        'NASA SatCORPS GCC v2 cloud mask and 10.8 um infrared: enhanced cold clouds, not a severe-storm classification.',
+        'Observation times vary by location. Warm clouds and missing data may not appear.',
       ] : [];
     },
   };

@@ -2,13 +2,13 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled observed layers contact NASA GIBS for clouds, NASA EONET for storms, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled observed layers contact NASA SatCORPS for clouds, NASA EONET for storms, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
 - WebGL 2 Earth rendering that adapts its quality profile to the display and measured GPU time, up to 3840 x 1920; Canvas 2D remains available as a 1440 x 720 fallback.
-- A moving, sun-centered map with a prominent orange International Date Line and local and UTC clocks.
+- A moving, sun-centered map with a dashed white International Date Line and local and UTC clocks.
 - Hover or tap the map for the approximate time zone's local civil time, DST, and date.
 - The estimated ISS position and a dotted yellow ground track for the preceding 30 and following 60 minutes, switchable in About.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
@@ -16,7 +16,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
 - Named tropical cyclone markers, on by default, with reported positions, UTC timestamps, and source links.
-- Optional satellite cloud fraction with a UTC observation day, visible stale/offline states, and a cached last image.
+- Optional satellite cloud imagery with a UTC composite hour, visible stale/offline states, and a cached last image.
 - Compact controls with connection status, data credits, and storm-report status inside About.
 - Auto-hiding controls, keyboard shortcuts, fullscreen, and PNG export with the visible clock, map overlays, and source attribution.
 - Recovery when browser connectivity or the Canvas graphics context returns.
@@ -36,7 +36,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclone markers | Latest reported position for each open, named event listed by NASA EONET | Coverage can be incomplete or delayed; markers are not storm footprints, forecasts, or warnings |
-| Satellite clouds (off by default) | Latest completed available UTC day from NASA GIBS Aqua MODIS daytime cloud fraction | Daily composite, not live weather or a photograph; observation times vary; missing coverage is not clear sky |
+| Satellite clouds (off by default) | Latest available NASA SatCORPS global composite hour | Enhanced cold clouds from the cloud mask and 10.8 µm infrared, not a photograph or storm classification; observation times vary and missing clouds do not mean clear sky |
 | ISS marker and ground track | SGP4 estimate for the current time, with 30 minutes of past and 60 minutes of future track | Calculated from CelesTrak or Where the ISS at? orbital elements, not a live observation; uncertainty increases as elements age |
 
 Monthly textures are anchored on the fifteenth and blended between adjacent anchors, including across New Year. The smoothing is an artistic interpolation between observations, not daily satellite data. The visible twilight transition is softened approximately from solar altitude -6 degrees to +3 degrees; point inspection uses geometric solar altitude without refraction or terrain. Sunlight and textures always follow the current UTC time.
@@ -51,19 +51,19 @@ Reports refresh every 15 minutes while the layer is enabled and the page is visi
 
 ## Satellite clouds
 
-Enable **About > Satellite clouds** or press **C**. No cloud requests are made while the layer is off. The setting is remembered. The layer uses NASA GIBS `MODIS_Aqua_Cloud_Fraction_Day` over the whole world, rendered above the Earth and below storm markers. The published NASA color map is decoded to white opacity proportional to observed cloud fraction; this is a visualization of satellite measurements, not photographic cloud imagery.
+Enable **About > Satellite clouds** or press **C**. No cloud requests are made while the layer is off. The setting is remembered. The layer uses NASA SatCORPS Global Cloud Composite v2, combining its categorical cloud mask with 10.8 µm infrared brightness-temperature imagery. Clear and missing data are transparent; colder detected clouds are emphasized in white and warm clouds may be filtered out. This is an enhanced visualization, not photographic imagery, a storm identification, or a severe-weather warning.
 
-The on-map label reports the **UTC observation day**, never the download time. This daily composite has different observation times across the globe, so an exact global observation minute would be misleading. The app selects the most recent advertised date before the current UTC day to avoid the still-in-progress day. Daytime-only coverage can have swath gaps and missing polar-night data; transparent areas mean unobserved, not necessarily clear sky.
+The on-map label reports the **UTC composite hour**, never the download time. The composite combines geostationary and polar satellite inputs whose observation times and coverage vary across the map; it is not a simultaneous global observation. Missing coverage, warm clouds, or retrieval limitations can leave features invisible, especially at high latitudes. Transparent areas do not imply clear sky.
 
-Availability is checked every 30 minutes while enabled and visible, and on reconnect or return to the tab. The image is fetched at 2048 x 1024 only when its observation date changes. Cloud opacity is composited on an independent canvas and dimmed with the calculated daylight and nighttime brightness setting; this shading is illustrative, not observed brightness. A small illumination mask avoids a 4K CPU pixel loop, so the existing WebGL/adaptive output remains unchanged. This first layer is a daily composite, not a high-cadence feed suitable for watching storms move.
+Availability is checked every 15 minutes while enabled and visible, and on reconnect or return to the tab. The two 1024 x 512 images are fetched only when the available composite hour changes. Clouds are rendered above the Earth and below storm markers, with illustrative day/night shading and a nighttime visibility floor. The hourly NASA service is an early-access research product and may be delayed or temporarily unavailable.
 
-One last good processed PNG and its observation date are stored atomically in Cache Storage, separately from application updates. Offline operation and failed refreshes retain it with a **Stale** label. Images are also marked stale 48 hours after the start of their observation day. A failed or empty image never replaces the last good one; unavailable data and storage failures are explicit. PNG exports include visible clouds, their observation date, stale state, and attribution. Browser storage eviction may remove the saved cloud image independently of the app shell.
+One last good processed PNG and its composite hour are stored atomically in Cache Storage, separately from application updates. Offline operation and failed refreshes retain it with a **Stale** label. Images are also marked stale four hours after their composite hour. A failed or empty image never replaces the last good one; unavailable data and storage failures are explicit. PNG exports include visible clouds, their composite hour, stale state, and attribution. Browser storage eviction may remove the saved cloud image independently of the app shell.
 
-Source: [NASA GIBS APIs](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api), [published MODIS cloud-fraction palette](https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_Cloud_Fraction.xml).
+Source: [NASA SatCORPS Global Cloud Composite](https://satcorps.larc.nasa.gov/new/products/global-cloud-composite/index.html), [cloud mask](https://satcorps.larc.nasa.gov/product-explorer/products/gcc-geo-leo/cloud-mask/) and [10.8 µm infrared](https://satcorps.larc.nasa.gov/product-explorer/products/gcc-geo-leo/bt-10-8um/).
 
 ## Scope and roadmap
 
-The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems. High-cadence cloud imagery, weather animation, and event types beyond tropical cyclones remain future work. The initial daily cloud layer establishes observation provenance and offline behavior; short weather loops need a suitable higher-cadence source rather than implying daily composites show minute-by-minute movement.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. Storms are limited to named tropical systems. Weather animation and event types beyond tropical cyclones remain future work.
 
 ## ISS
 
