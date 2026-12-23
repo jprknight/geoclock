@@ -1,6 +1,6 @@
 export const STORM_FEED = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms';
 const MAX_POSITION_AGE = 48 * 60 * 60 * 1000;
-const NAMED_CYCLONE = /^(?:tropical (?:cyclone|storm)|(?:super )?typhoon|hurricane|cyclone)\s+(\p{L}[\p{L}\p{M}]*(?:[-' ][\p{L}\p{M}]+)*)$/iu;
+const CYCLONE_TITLE = /^(?:tropical (?:cyclone|storm)|(?:super )?typhoon|hurricane|cyclone)\s+(\d{2}[a-z]|\p{L}[\p{L}\p{M}]*(?:[-' ][\p{L}\p{M}]+)*)$/iu;
 
 interface Position {
   latitude: number;
@@ -63,8 +63,8 @@ export function readStormReports(payload: unknown, now: number): StormReports {
     if (!record(event) || typeof event.title !== 'string'
       || (event.closed !== null && typeof event.closed !== 'string')) throw new Error('Invalid NASA EONET event');
     const title = event.title.trim();
-    const name = NAMED_CYCLONE.exec(title)?.[1];
-    if (event.closed !== null || !name || /^(?:unnamed|unidentified|unknown)(?: |$)/i.test(name)) continue;
+    const designation = CYCLONE_TITLE.exec(title)?.[1];
+    if (event.closed !== null || !designation || /^(?:unnamed|unidentified|unknown)(?: |$)/i.test(designation)) continue;
     const positions = new Map<number, Position>();
     if (Array.isArray(event.geometry)) {
       for (const item of event.geometry) {

@@ -9,10 +9,10 @@ const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medi
 function reportStatus({ storms, older, unplottable }: StormReports): string {
   if (storms.length === 0) {
     if (older) return 'No recent storm positions in NASA EONET; older reports are hidden.';
-    if (unplottable) return 'NASA EONET has named storm reports but no usable recent positions.';
-    return 'No open named tropical cyclones listed by NASA EONET.';
+    if (unplottable) return 'NASA EONET has tropical cyclone reports but no usable recent positions.';
+    return 'No open tropical cyclones listed by NASA EONET.';
   }
-  const count = `${storms.length} named tropical cyclone${storms.length === 1 ? '' : 's'} listed by NASA EONET.`;
+  const count = `${storms.length} tropical cyclone${storms.length === 1 ? '' : 's'} listed by NASA EONET.`;
   return older || unplottable ? `${count} Older or unusable positions are hidden.` : count;
 }
 

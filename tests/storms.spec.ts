@@ -31,7 +31,7 @@ test('storms start off and enabled markers open source-attributed details at the
   await none.press('ArrowLeft');
   await expect(toggle).toBeChecked();
   await expect(none).not.toBeChecked();
-  await expect(page.locator('#storm-status')).toContainText('1 named tropical cyclone');
+  await expect(page.locator('#storm-status')).toContainText('1 tropical cyclone');
   await expect(page.locator('#storm-status')).toBeHidden();
   expect(requests).toBe(1);
 
@@ -69,12 +69,13 @@ test('storms start off and enabled markers open source-attributed details at the
   expect(requests).toBe(1);
 });
 
-test('only the selected storm draws a reported track and it wraps at the map seam', async ({ page }) => {
+test('a numbered cyclone shows its reported track on selection and wraps at the map seam', async ({ page }) => {
   const now = new Date('2026-07-10T17:00:00Z');
   await page.clock.setFixedTime(now);
   const center = solarPosition(now).longitude;
   await page.route(feed, (route) => route.fulfill({ json: { events: [{
     ...report('2026-07-10T12:00:00Z'),
+    title: 'Tropical Cyclone 08P',
     geometry: [
       { type: 'Point', coordinates: [longitudeAtMapFraction(0.06, center), 30], date: '2026-07-10T12:00:00Z' },
       { type: 'Point', coordinates: [longitudeAtMapFraction(0.96, center), 30], date: '2026-07-10T06:00:00Z' },
@@ -83,7 +84,7 @@ test('only the selected storm draws a reported track and it wraps at the map sea
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await page.getByRole('radio', { name: 'Storms', exact: true }).check();
-  const marker = page.getByRole('button', { name: 'Hurricane Ada' });
+  const marker = page.getByRole('button', { name: 'Tropical Cyclone 08P' });
   const track = page.locator('#storm-track');
   await expect(marker).toBeVisible();
   await expect(track).toBeHidden();
@@ -116,7 +117,7 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   await none.check();
   response = { json: { events: [] } };
   await toggle.check();
-  await expect(status).toHaveText('No open named tropical cyclones listed by NASA EONET.');
+  await expect(status).toHaveText('No open tropical cyclones listed by NASA EONET.');
   await none.check();
   response = { json: { events: [report('2026-07-07T12:00:00Z')] } };
   await toggle.check();

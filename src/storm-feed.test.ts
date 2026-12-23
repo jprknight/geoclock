@@ -6,7 +6,7 @@ const point = (date: string, coordinates = [-60, 18]) => ({ type: 'Point', date,
 const event = (id: number, title: string, geometry: unknown[]) => ({ id: `EONET_${id}`, title, closed: null, geometry });
 
 describe('NASA EONET storm reports', () => {
-  it('uses the latest usable reported point and only shows named open tropical cyclones', () => {
+  it('uses the latest usable reported point and excludes closed or non-cyclone events', () => {
     const events = [
       {
         ...event(1, 'Super Typhoon In-fa', [
@@ -23,7 +23,7 @@ describe('NASA EONET storm reports', () => {
           { id: 'Other', url: 'http://example.org/' },
         ],
       },
-      event(2, 'Tropical Cyclone 03S', [point('2026-07-10T06:00:00Z')]),
+      event(2, 'Invest 95P', [point('2026-07-10T06:00:00Z')]),
       event(3, 'Tropical Storm Unnamed', [point('2026-07-10T06:00:00Z')]),
       event(4, 'Winter Storm Ada', [point('2026-07-10T06:00:00Z')]),
       { ...event(5, 'Hurricane Ada', [point('2026-07-10T06:00:00Z')]), closed: '2026-07-10T09:00:00Z' },

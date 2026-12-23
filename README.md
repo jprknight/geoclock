@@ -15,7 +15,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
-- Optional named tropical cyclone markers with selectable reported tracks, UTC timestamps, and source links.
+- Optional tropical cyclone markers with selectable reported tracks, UTC timestamps, and source links.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Right-side controls with one weather layer at a time (None by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
@@ -45,7 +45,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 ## Storms
 
-Select **Storms** on the right to check for named tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select a marker to highlight the latest reported position and connect the storm's recent reports on the map. The panel lists the UTC times and source links. If only one position is available, no track is drawn. The line connects reports without estimating the exact path between them or extending it into the future. Select **None** or another weather layer to disable the layer and its feed requests. Numbered systems and positions older than 48 hours are excluded. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
+Select **Storms** on the right to check for named and numbered tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select a marker to highlight the latest reported position and connect the storm's recent reports on the map. The panel lists the UTC times and source links. If only one position is available, no track is drawn. The line connects reports without estimating the exact path between them or extending it into the future. Select **None** or another weather layer to disable the layer and its feed requests. Positions older than 48 hours are excluded. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
@@ -59,7 +59,7 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 
 ## Scope and roadmap
 
-The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported named tropical systems; the experimental Weather systems layer shows selected modeled lows instead. Weather animation and additional event types remain future work.
+The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported tropical cyclones; the experimental Weather systems layer shows selected modeled lows instead. Weather animation and additional event types remain future work.
 
 ## ISS
 
