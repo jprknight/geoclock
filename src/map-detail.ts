@@ -1,6 +1,7 @@
 import { element } from './dom';
 import { solarPosition } from './solar';
-import type { MapView } from './map-view';
+import { mapPosition, type MapView } from './map-view';
+import bermudaDetail from './bermuda-detail.json';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8';
 const TILE_SIZE = 256;
@@ -53,6 +54,17 @@ async function loadTile(cache: Cache | undefined, level: number, x: number, y: n
   return { x, y, image };
 }
 
+async function loadBermudaDetail() {
+  const response = await fetch(`${import.meta.env.BASE_URL}${bermudaDetail.asset}`);
+  if (!response.ok) throw new Error(`Bermuda detail returned HTTP ${response.status}.`);
+  const image = await createImageBitmap(await response.blob());
+  if (image.width !== bermudaDetail.width || image.height !== bermudaDetail.height) {
+    image.close();
+    throw new Error('Bermuda detail dimensions do not match its bounds.');
+  }
+  return image;
+}
+
 export function initMapDetail(canvas: HTMLCanvasElement) {
   const status = element('map-detail-status');
   const mask = document.createElement('canvas');
@@ -61,12 +73,16 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
   let view: MapView | undefined;
   let date: Date | undefined;
+  let countryCode: string | undefined;
   let frameWidth = 0;
   let region: Region | undefined;
   let loadingKey = '';
   let failedKey = '';
   let request: AbortController | undefined;
   let generation = 0;
+  let bermuda: ImageBitmap | undefined;
+  let loadingBermuda = false;
+  let bermudaFailed = false;
   let tileCache: Promise<Cache | undefined> | undefined;
   const cache = () => tileCache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
     : caches.open(CACHE).catch((cause: unknown) => {
@@ -74,25 +90,67 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       return undefined;
     });
 
-  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date) {
+  function resetTiles() {
+    request?.abort();
+    request = undefined;
+    generation++;
+    region?.tiles.forEach(({ image }) => image.close());
+    region = undefined;
+    loadingKey = failedKey = '';
+  }
+
+  function resize(width: number, height: number) {
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = mask.width = width;
+      canvas.height = mask.height = height;
+    }
+  }
+
+  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selectedCountry?: string) {
     view = viewport;
     date = renderedDate;
+    countryCode = selectedCountry;
     frameWidth = renderedWidth;
     const active = viewport.zoom >= 4;
     canvas.hidden = !active;
-    if (!active) status.hidden = true;
     if (!active) {
-      request?.abort();
-      request = undefined;
-      generation++;
-      region?.tiles.forEach(({ image }) => image.close());
-      region = undefined;
-      loadingKey = failedKey = '';
+      status.hidden = true;
+      resetTiles();
       return;
     }
 
     const width = Math.min(MAX_RENDER_WIDTH, Math.max(2, Math.floor(renderedWidth / 2) * 2));
     const height = width / 2;
+    const useBermuda = selectedCountry === bermudaDetail.countryCode;
+    if (useBermuda && !bermudaFailed) {
+      resetTiles();
+      status.hidden = false;
+      if (!bermuda) {
+        canvas.hidden = true;
+        status.textContent = 'Loading Bermuda Sentinel-2 detail\u2026';
+        if (!loadingBermuda) {
+          loadingBermuda = true;
+          void loadBermudaDetail().then((image) => { bermuda = image; }).catch((cause: unknown) => {
+            console.warn('Bermuda Sentinel-2 detail could not be loaded.', cause);
+            bermudaFailed = true;
+          }).finally(() => {
+            loadingBermuda = false;
+            if (view && date && countryCode === bermudaDetail.countryCode) draw(view, frameWidth, date, countryCode);
+          });
+        }
+        return;
+      }
+      resize(width, height);
+      const topLeft = mapPosition(viewport, bermudaDetail.west, bermudaDetail.north);
+      const bottomRight = mapPosition(viewport, bermudaDetail.east, bermudaDetail.south);
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(bermuda, topLeft.x * width, topLeft.y * height,
+        (bottomRight.x - topLeft.x) * width, (bottomRight.y - topLeft.y) * height);
+      applyDaylight(viewport, renderedDate, width, height);
+      status.textContent = `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`;
+      return;
+    }
+
     const level = Math.min(MAX_ZOOM, Math.max(0, Math.ceil(Math.log2(width * viewport.zoom / TILE_SIZE))));
     const count = 2 ** level;
     const leftLongitude = viewport.longitude - 180 / viewport.zoom;
@@ -106,12 +164,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     const lastY = Math.min(count - 1, Math.floor(mercatorY(bottomLatitude, worldSize) / TILE_SIZE));
     const key = `${level}:${firstX}:${lastX}:${firstY}:${lastY}`;
     if ((lastX - firstX + 1) * (lastY - firstY + 1) > MAX_TILES) {
-      request?.abort();
-      request = undefined;
-      generation++;
-      region?.tiles.forEach(({ image }) => image.close());
-      region = undefined;
-      loadingKey = failedKey = '';
+      resetTiles();
       canvas.hidden = true;
       status.textContent = 'This area exceeds the NASA detail tile limit; using the global texture.';
       status.hidden = false;
@@ -150,7 +203,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
           loadingKey = '';
           request = undefined;
           status.hidden = true;
-          draw(view!, frameWidth, date!);
+          if (view && date) draw(view, frameWidth, date, countryCode);
         }).catch((cause: unknown) => {
           loaded.forEach(({ image }) => image.close());
           if (controller.signal.aborted || generation !== thisGeneration) return;
@@ -158,7 +211,9 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
           loadingKey = '';
           failedKey = key;
           request = undefined;
-          status.textContent = 'NASA detail unavailable; using the global texture.';
+          status.textContent = useBermuda
+            ? 'Bermuda and NASA detail unavailable; using the global texture.'
+            : 'NASA detail unavailable; using the global texture.';
           status.hidden = false;
         });
       }
@@ -166,12 +221,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       return;
     }
 
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-      mask.width = width;
-      mask.height = height;
-    }
+    resize(width, height);
     const tileMap = new Map(region.tiles.map((tile) => [`${tile.x}:${tile.y}`, tile.image]));
     const left = viewport.longitude - 180 / viewport.zoom;
     const tileScreenWidth = TILE_SIZE * width * viewport.zoom / worldSize;
@@ -191,6 +241,12 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       }
     }
 
+    applyDaylight(viewport, renderedDate, width, height);
+    status.hidden = !useBermuda;
+    if (useBermuda) status.textContent = 'Bermuda detail unavailable; using NASA Blue Marble.';
+  }
+
+  function applyDaylight(viewport: MapView, renderedDate: Date, width: number, height: number) {
     const sun = solarPosition(renderedDate);
     const declination = sun.latitude * RAD;
     const center = viewport.longitude * RAD;
@@ -217,7 +273,8 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
   window.addEventListener('online', () => {
     failedKey = '';
-    if (view && date && frameWidth) draw(view, frameWidth, date);
+    bermudaFailed = false;
+    if (view && date && frameWidth) draw(view, frameWidth, date, countryCode);
   });
   return { draw };
 }

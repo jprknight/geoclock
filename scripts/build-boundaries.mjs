@@ -48,6 +48,7 @@ if (!bermuda) throw new Error('The detailed country source does not contain Berm
 const countries = countryFeatures.map((feature) => ({
   code: feature.properties.ADM0_A3,
   name: feature.properties.NAME,
+  label: feature.properties.NAME_LONG,
   continent: feature.properties.CONTINENT,
   subregion: feature.properties.SUBREGION,
   polygons: feature.properties.ADM0_A3 === BERMUDA ? polygons(bermuda.geometry, true) : polygons(feature.geometry, false),

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
-import { borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
+import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -101,11 +101,19 @@ test('snaps to country and subdivision views with solid outlines and dotted inte
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const borders = page.locator('#country-borders');
+  const countryNames = page.getByRole('group', { name: 'Country names' });
   await expect(borders).toBeHidden();
+  await expect(countryNames).toBeHidden();
   const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
   await snap(page, world, -81.65, 28.5, 'North America');
-  await expect(borders).toBeHidden();
+  await expect(borders).toBeVisible();
+  await expect(countryNames.getByText('Canada', { exact: true })).toBeVisible();
+  await expect.poll(() => borderStyles(page, northAmerica, [
+    [[-122.789, 48.993], [-95.162, 48.992]],
+    [[-102.04, 37], [-102.051, 40]],
+  ])).toEqual(['solid', 'none']);
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await expect(countryNames).toBeHidden();
   const canadaProvinceBorder = [[-109.9998, 51], [-109.9997, 52]] as const;
   const countryStyles = () => borderStyles(page, unitedStates, [
     [[-102.04, 37], [-102.051, 40]],
@@ -150,9 +158,11 @@ test('country outlines cross the antimeridian without a false border along it', 
   ])).toEqual(['solid', 'none']);
 });
 
-for (const [name, view, longitude, latitude, territory] of [
-  ['Central America', regionView(-84.5, 12.75, 12), -84.1, 9.95, 'Costa Rica'],
-  ['Caribbean', regionView(-72, 18.5, 0.9 * 180 / 19), -66.4, 18.2, 'Puerto Rico'],
+for (const [name, view, longitude, latitude, territory, names] of [
+  ['Central America', regionView(-84.5, 12.75, 12), -84.1, 9.95, 'Costa Rica',
+    ['Belize', 'Guatemala', 'El Salvador', 'Honduras', 'Nicaragua', 'Costa Rica', 'Panama']],
+  ['Caribbean', regionView(-72, 18.5, 0.9 * 180 / 19), -66.4, 18.2, 'Puerto Rico',
+    ['Cuba', 'Haiti', 'Dominican Republic', 'Puerto Rico']],
 ] as const) {
   test(`snaps to ${name} and then ${territory}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
@@ -166,9 +176,12 @@ for (const [name, view, longitude, latitude, territory] of [
     await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, longitude, latitude, name);
     await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
     const borders = page.locator('#country-borders');
-    await expect(borders).toBeHidden();
+    await expect(borders).toBeVisible();
+    const countryNames = page.getByRole('group', { name: 'Country names' });
+    for (const label of names) await expect(countryNames.getByText(label, { exact: true })).toBeVisible();
     await snap(page, view, longitude, latitude, territory);
     await expect(borders).toBeVisible();
+    await expect(countryNames).toBeHidden();
   });
 }
 
@@ -185,10 +198,11 @@ test('zooms from the Hamilton label to the Bermuda region, territory, and a pari
   await expect(page.locator('#notice')).toHaveText('Bermuda region');
   await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
   const borders = page.locator('#country-borders');
-  await expect(borders).toBeHidden();
-  await snap(page, regionView(-64.7668, 32.3184, 256), -64.81, 32.27, 'Bermuda');
   await expect(borders).toBeVisible();
-  await snap(page, regionView(-64.7668, 32.3184, 0.9 * 180 / 0.1406), -64.81, 32.27, 'Warwick, Bermuda');
+  await expect(page.getByRole('group', { name: 'Country names' }).getByText('Bermuda', { exact: true })).toBeVisible();
+  await snap(page, bermudaRegion, -64.81, 32.27, 'Bermuda');
+  await expect(borders).toBeVisible();
+  await snap(page, bermudaCountry, -64.81, 32.27, 'Warwick, Bermuda');
   await expect(borders).toBeVisible();
 });
 
@@ -218,6 +232,10 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, 11.58, 48.15, 'Europe');
+  const countryNames = page.getByRole('group', { name: 'Country names' });
+  for (const name of ['France', 'Germany', 'Italy']) {
+    await expect(countryNames.getByText(name, { exact: true })).toBeVisible();
+  }
   await snap(page, regionView(19.5, 58, 3.375), 11.58, 48.15, 'Germany');
   await snap(page, regionView(10.4375, 51.169, 0.9 * 180 / 7.78), 11.58, 48.15, 'Bayern, Germany');
 });

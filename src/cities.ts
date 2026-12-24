@@ -1,4 +1,4 @@
-import { element } from './dom';
+import { element, rectsOverlap } from './dom';
 import { mapPosition, type MapView } from './map-view';
 import type { TimezoneCity } from './world-clock';
 
@@ -52,11 +52,6 @@ const majorCities: TimezoneCity[] = [
   { city: 'Chennai', latitude: 13.0827, longitude: 80.2707, timeZone: 'Asia/Kolkata' },
 ];
 
-function overlaps(a: DOMRect, b: DOMRect, gap: number): boolean {
-  return a.left < b.right + gap && a.right + gap > b.left
-    && a.top < b.bottom + gap && a.bottom + gap > b.top;
-}
-
 export function initCityLayer(
   map: HTMLElement,
   showCity: (city: TimezoneCity, x: number, y: number) => void,
@@ -103,7 +98,7 @@ export function initCityLayer(
     const gap = 2;
     const fits = (box: DOMRect) => box.left >= mapBounds.left + gap && box.right <= mapBounds.right - gap
       && box.top >= mapBounds.top + gap && box.bottom <= mapBounds.bottom - gap
-      && !occupied.some((other) => overlaps(box, other, gap));
+      && !occupied.some((other) => rectsOverlap(box, other, gap));
     const placements = visible.map(({ marker, label, city }) => {
       const anchor = marker.getBoundingClientRect();
       const { width, height } = label.getBoundingClientRect();
