@@ -26,7 +26,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Central America and the Caribbean have separate regional views. Zoom near Bermuda or on the **Hamilton** marker to open its local region, then zoom again for the territory and a parish or municipality.
 - Region views show solid white country outlines and country names where they fit. Country and subdivision views show only the selected country's solid white outline and dotted state or province borders. The world view omits political borders.
 - Bermuda and other mapped islands under 1,000 km² without land borders omit white lines in region and country views. Regional names and subdivision-view borders remain available.
-- Bermuda's territory and parish views use a bundled 10 m Sentinel-2 true-color image blended with calculated daylight, with NASA Blue Marble as fallback.
+- Bermuda's regional, territory, and parish views use a bundled 10 m Sentinel-2 true-color image blended with calculated daylight. The regional view fades the image into the surrounding ocean; NASA Blue Marble is the fallback.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
@@ -39,7 +39,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | --- | --- | --- |
 | Sunlight and day/night boundary | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
-| Zoomed-region map detail | NASA GIBS Blue Marble tiles from zoom level 4; 10 m Sentinel-2 in Bermuda's territory and parish views (March 5, 2026) | Static basemaps, not the seasonal blend; NASA tile-cache storage is bounded and may be evicted |
+| Zoomed-region map detail | Native equirectangular NASA GIBS Blue Marble tiles at every zoomed view; 10 m Sentinel-2 at all three Bermuda zoom levels (March 5, 2026) | Static daylight basemaps, not the seasonal blend; offline views use cached tiles or the bundled global textures |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |

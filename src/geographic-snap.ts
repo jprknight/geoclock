@@ -8,7 +8,7 @@ export interface Country extends Area { code: string; continent: string; subregi
 interface Subdivision extends Area { country: string; countryCode: string }
 
 export type SnapTarget = { name: string; view: MapView } & (
-  | { kind: 'region'; countries: readonly Country[]; country?: never }
+  | { kind: 'region'; countries: readonly Country[]; country?: never; detailCountryCode?: string }
   | { kind: 'country'; country: Country }
   | { kind: 'subdivision'; country: Country | undefined }
 );
@@ -175,7 +175,7 @@ export async function snapAt(longitude: number, latitude: number, level: number)
     if (country || Math.hypot(longitude - view.longitude, latitude - view.latitude) <= BERMUDA.snapRadiusDegrees) {
       return level === 1
         ? { kind: 'country', name: bermuda.name, view: areaView(bermuda, BERMUDA.territoryZoom), country: bermuda }
-        : { kind: 'region', name: 'Bermuda region', view, countries };
+        : { kind: 'region', name: 'Bermuda region', view, countries, detailCountryCode: bermuda.code };
     }
   }
   if (!country) return undefined;

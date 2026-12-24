@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
-import { mockIss } from './fixtures';
+import { blueMarbleTiles, mockIss } from './fixtures';
 import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 const NOW = new Date('2026-12-24T01:30:00Z');
@@ -14,7 +14,6 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   await page.clock.setFixedTime(NOW);
   await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/**', (route) => route.fulfill({ json: { events: [] } }));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
   const png = await page.evaluate(() => {
     const tile = document.createElement('canvas');
     tile.width = tile.height = 512;
@@ -41,6 +40,7 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
     const marked = path.endsWith('/2/4.png') || path.endsWith('/1/2.png');
     return route.fulfill({ contentType: 'image/png', body: Buffer.from(marked ? png[0] : png[1], 'base64') });
   });
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
 
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
@@ -139,7 +139,6 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     weatherOverlay: 'none', lights: false, autoHide: false, brightness: 0.1, cities: false, iss: false,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
   const blank = await page.evaluate(() => {
     const tile = document.createElement('canvas');
     tile.width = tile.height = 512;
@@ -148,6 +147,7 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
   await page.route(`${GIBS}/**`, (route) => route.request().url().endsWith('.xml')
     ? route.fulfill({ contentType: 'application/xml', body: `<Domains><DimensionDomain><Domain>${FRAME}</Domain></DimensionDomain></Domains>` })
     : route.fulfill({ contentType: 'image/png', body: Buffer.from(blank, 'base64') }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
 
   const echo = { lon: -81.65, lat: 28.5 };
   const scan = Date.parse('2026-12-24T01:24:10Z');
