@@ -100,14 +100,32 @@ test('snaps from the world to North America, the United States, and Florida', as
   await page.clock.setFixedTime(instant);
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
+  const borders = page.getByRole('img', { name: 'State and province borders' });
+  await expect(borders).toBeHidden();
   const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
   await snap(page, world, -81.65, 28.5, 'North America');
+  await expect(borders).toBeHidden();
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await expect(borders).toBeVisible();
+  const samples = [[-102.05, 38.5], [-110, 51.5], [-113, 49]].map(([longitude, latitude]) =>
+    mapPosition(unitedStates, longitude, latitude));
+  expect(await borders.evaluate((canvas: HTMLCanvasElement, points) => {
+    const ctx = canvas.getContext('2d')!;
+    return points.map(({ x, y }) => {
+      const pixels = ctx.getImageData(Math.round(x * canvas.width) - 3, Math.round(y * canvas.height) - 3, 7, 7).data;
+      return pixels.some((alpha, i) => i % 4 === 3 && alpha > 100
+        && pixels[i - 1] === 255 && pixels[i - 2] === 255 && pixels[i - 3] === 255);
+    });
+  }, samples)).toEqual([true, false, false]);
   await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
   const miami = page.getByRole('button', { name: 'Local time in Miami' });
   await expect(miami).toBeVisible();
+  await expect(borders).toBeHidden();
+  await page.locator('#earth').click();
+  await expect(borders).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Local time in London' })).toBeVisible();
+  await expect(borders).toBeHidden();
 });
 
 test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {

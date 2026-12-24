@@ -2,7 +2,8 @@ import './style.css';
 import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
 import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
-import { snapAt } from './geographic-snap';
+import { snapAt, type SnapTarget } from './geographic-snap';
+import { initCountryBorders } from './country-borders';
 import { initZoomGestures } from './zoom-gestures';
 import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
@@ -52,7 +53,7 @@ let displayed = new Date();
 let lastDraw = 0;
 let pendingDraws = 0;
 let renderedFrame: { date: Date; view: MapView } | undefined;
-const regionHistory: MapView[] = [];
+const regionHistory: SnapTarget[] = [];
 let navigationVersion = 0;
 let idleTimer: ReturnType<typeof setTimeout>;
 let noticeTimer: ReturnType<typeof setTimeout>;
@@ -131,7 +132,8 @@ function updateTime() {
 async function draw() {
   pendingDraws++;
   const date = new Date(displayed);
-  const view = regionHistory.at(-1) ?? { ...WORLD_VIEW, longitude: solarPosition(date).longitude };
+  const target = regionHistory.at(-1);
+  const view = target?.view ?? { ...WORLD_VIEW, longitude: solarPosition(date).longitude };
   try {
     await ensureTimezones();
     if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
@@ -141,6 +143,7 @@ async function draw() {
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width);
       timezones?.draw(view, canvas.width, canvas.height);
+      countryBorders.draw(target?.kind === 'country' ? target.name : undefined, view, canvas.width, canvas.height);
       worldClock.setMapView(view);
       cities.setMapView(view);
       storms.draw(view, canvas.width, canvas.height);
@@ -178,6 +181,7 @@ const iss = initIssLayer(notify);
 const weatherSystems = initWeatherSystems();
 const precipitation = initPrecipitation();
 const mapDetail = initMapDetail(element<HTMLCanvasElement>('map-detail-layer'));
+const countryBorders = initCountryBorders(element<HTMLCanvasElement>('country-borders'), notify);
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
@@ -286,7 +290,7 @@ async function zoomIn(point: { clientX: number; clientY: number }) {
   if (!renderedFrame) return;
   const level = regionHistory.length;
   if (level >= 3) { notify('Already at the subdivision level.'); return; }
-  if (level ? renderedFrame.view !== regionHistory.at(-1) : renderedFrame.view.zoom !== 1) return;
+  if (level ? renderedFrame.view !== regionHistory.at(-1)?.view : renderedFrame.view.zoom !== 1) return;
   const { latitude, longitude } = positionAt(point, renderedFrame.view);
   const version = ++navigationVersion;
   try {
@@ -296,7 +300,7 @@ async function zoomIn(point: { clientX: number; clientY: number }) {
       notify(level === 2 ? 'No subdivision boundary found here. Try another location.' : 'No land boundary found here. Try another location.');
       return;
     }
-    regionHistory.push(target.view);
+    regionHistory.push(target);
     notify(target.name);
     viewChanged();
   } catch (cause) {

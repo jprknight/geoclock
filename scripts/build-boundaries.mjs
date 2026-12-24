@@ -1,12 +1,12 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 
-const [countriesPath, subdivisionsPath] = process.argv.slice(2);
-if (!countriesPath || !subdivisionsPath) {
-  throw new Error('Usage: node scripts/build-boundaries.mjs <countries.geojson> <subdivisions.geojson>');
+const [countriesPath, subdivisionsPath, bordersPath] = process.argv.slice(2);
+if (!countriesPath || !subdivisionsPath || !bordersPath) {
+  throw new Error('Usage: node scripts/build-boundaries.mjs <countries.geojson> <subdivisions.geojson> <subdivision-lines.geojson>');
 }
 
-function simplifyRing(ring) {
-  const points = ring.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
+function simplifyPath(path) {
+  const points = path.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
   const kept = new Set([0, points.length - 1]);
   const pending = [[0, points.length - 1]];
   while (pending.length) {
@@ -25,8 +25,12 @@ function simplifyRing(ring) {
       pending.push([first, farthest], [farthest, last]);
     }
   }
-  const result = [...kept].sort((a, b) => a - b).map((i) => points[i]);
-  return result.length >= 4 ? result : points;
+  return { points, simplified: [...kept].sort((a, b) => a - b).map((i) => points[i]) };
+}
+
+function simplifyRing(ring) {
+  const { points, simplified } = simplifyPath(ring);
+  return simplified.length >= 4 ? simplified : points;
 }
 
 function polygons(geometry) {
@@ -35,7 +39,8 @@ function polygons(geometry) {
   throw new Error(`Unsupported geometry: ${geometry.type}`);
 }
 
-const countries = JSON.parse(await readFile(countriesPath, 'utf8')).features.map((feature) => ({
+const countryFeatures = JSON.parse(await readFile(countriesPath, 'utf8')).features;
+const countries = countryFeatures.map((feature) => ({
   name: feature.properties.NAME,
   continent: feature.properties.CONTINENT,
   polygons: polygons(feature.geometry),
@@ -45,8 +50,24 @@ const subdivisions = JSON.parse(await readFile(subdivisionsPath, 'utf8')).featur
   country: feature.properties.admin,
   polygons: polygons(feature.geometry),
 }));
+const namesByCode = new Map(countryFeatures.map(({ properties }) => [properties.ADM0_A3, properties.NAME]));
+const borders = Object.create(null);
+for (const { properties, geometry } of JSON.parse(await readFile(bordersPath, 'utf8')).features) {
+  const name = namesByCode.get(properties.adm0_a3);
+  if (!name) throw new Error(`Unmatched internal boundary country code: ${properties.adm0_a3}`);
+  if (geometry.type !== 'LineString' && geometry.type !== 'MultiLineString') {
+    throw new Error(`Unsupported boundary geometry: ${geometry.type}`);
+  }
+  const paths = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  for (const path of paths) {
+    const { simplified } = simplifyPath(path);
+    if (simplified.length === 2 && simplified[0].every((value, i) => value === simplified[1][i])) continue;
+    (borders[name] ??= []).push(simplified);
+  }
+}
 await mkdir('public/geography', { recursive: true });
 await Promise.all([
   writeFile('public/geography/countries.json', JSON.stringify(countries)),
   writeFile('public/geography/subdivisions.json', JSON.stringify(subdivisions)),
+  writeFile('public/geography/country-borders.json', JSON.stringify(borders)),
 ]);

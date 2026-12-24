@@ -7,6 +7,12 @@ interface Area { name: string; polygons: Polygon[] }
 interface Country extends Area { continent: string }
 interface Subdivision extends Area { country: string }
 
+export interface SnapTarget {
+  kind: 'region' | 'country' | 'subdivision';
+  name: string;
+  view: MapView;
+}
+
 const regions: Record<string, [number, number, number, number]> = {
   'North America': [-190, 5, -10, 85],
   'South America': [-83, -57, -33, 14],
@@ -136,15 +142,18 @@ async function load<T>(file: string): Promise<T[]> {
 let countriesPromise: Promise<Country[]> | undefined;
 let subdivisionsPromise: Promise<Subdivision[]> | undefined;
 
-export async function snapAt(longitude: number, latitude: number, level: number): Promise<{ name: string; view: MapView } | undefined> {
+export async function snapAt(longitude: number, latitude: number, level: number): Promise<SnapTarget | undefined> {
   if (level === 2) {
     subdivisionsPromise ??= load<Subdivision>('subdivisions').catch((error: unknown) => { subdivisionsPromise = undefined; throw error; });
     const subdivision = (await subdivisionsPromise).find((area) => contains(area, longitude, latitude));
-    return subdivision ? { name: `${subdivision.name}, ${subdivision.country}`, view: areaView(subdivision) } : undefined;
+    return subdivision
+      ? { kind: 'subdivision', name: `${subdivision.name}, ${subdivision.country}`, view: areaView(subdivision) }
+      : undefined;
   }
   countriesPromise ??= load<Country>('countries').catch((error: unknown) => { countriesPromise = undefined; throw error; });
   const country = (await countriesPromise).find((area) => contains(area, longitude, latitude));
   if (!country) return undefined;
-  if (level === 1) return { name: country.name, view: countryView(country, longitude, latitude) };
-  return regionAt(country, longitude, latitude);
+  if (level === 1) return { kind: 'country', name: country.name, view: countryView(country, longitude, latitude) };
+  const region = regionAt(country, longitude, latitude);
+  return region ? { kind: 'region', ...region } : undefined;
 }

@@ -20,6 +20,7 @@
             <canvas id="precipitation-layer" role="img" aria-label="NASA IMERG satellite-estimated precipitation over land and oceans" hidden></canvas>
             <canvas id="storm-satellite-image" role="img" aria-label="Infrared satellite imagery aligned with the map around the selected cyclone" hidden></canvas>
             <canvas id="date-line" aria-label="Illustrative International Date Line"></canvas>
+            <canvas id="country-borders" role="img" aria-label="State and province borders" hidden></canvas>
             <canvas id="iss-track" role="img" aria-label="Loading ISS tracking" hidden></canvas>
             <canvas id="storm-track" aria-hidden="true" hidden></canvas>
             <button type="button" id="storm-image-details" aria-controls="storm-panel" hidden></button>
@@ -117,7 +118,7 @@
         <label for="brightness">Nighttime brightness <output id="brightness-value"></output></label>
         <input id="brightness" type="range" min="0.02" max="0.3" step="0.01" value="0.10">
         <label class="check"><input id="auto-hide" type="checkbox" checked> Hide controls after inactivity</label>
-        <p>Move the pointer, tap, or focus a control to reveal the interface. Click the world map to inspect sunlight. Scroll up, spread two fingers, or hold <kbd>Ctrl</kbd> and double-click land to snap to its region, then its country, then its state or other first-level subdivision. Scroll down, pinch two fingers together, or click the zoomed map to step out. Press <kbd>Esc</kbd> to return to the world view. Country views focus on the selected landmass and nearby islands, omitting distant territories. Approximate, simplified boundaries are from <a href="https://www.naturalearthdata.com/">Natural Earth</a>; some small areas and subdivisions may be missing.</p>
+        <p>Move the pointer, tap, or focus a control to reveal the interface. Click the world map to inspect sunlight. Scroll up, spread two fingers, or hold <kbd>Ctrl</kbd> and double-click land to snap to its region, then its country, then its state or other first-level subdivision. Scroll down, pinch two fingers together, or click the zoomed map to step out. Press <kbd>Esc</kbd> to return to the world view. Country views focus on the selected landmass and nearby islands, omitting distant territories. Only the country view shows white borders between its states or equivalent subdivisions. Approximate, simplified boundaries are from <a href="https://www.naturalearthdata.com/">Natural Earth</a>; some small areas and subdivisions may be missing.</p>
         <p class="shortcuts"><kbd>L</kbd> lights <kbd>W</kbd> wind <kbd>F</kbd> fullscreen <kbd>?</kbd> about <kbd>Esc</kbd> close panel</p>
         <p>Offline operation is available after the offline-ready indicator appears. All twelve seasonal textures, night lights, and ocean relief are cached on this device. Your preferences stay in your browser.</p>
         <a href="https://github.com/jprknight/geoclock" target="_blank" rel="noopener noreferrer">Source, limitations, and data credits</a>

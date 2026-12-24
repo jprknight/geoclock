@@ -42,7 +42,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #precipitation-legend { display: grid; grid-template-columns: repeat(7, auto); align-items: center; gap: 2px 3px; padding: 3px 5px; background: #080e18d9; border-radius: 4px; font-size: 10px; }
 #precipitation-legend i { width: 7px; height: 7px; background: var(--rain); }
 #precipitation-legend span:last-child { grid-column: 1 / -1; }
-#date-line { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#date-line, #country-borders { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #storm-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #storm-image-details { position: absolute; z-index: 2; transform: translate(-50%, -50%); width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: none; }

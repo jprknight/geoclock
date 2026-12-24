@@ -21,5 +21,8 @@ test('geographic snapping remains available after an offline reload', async ({ p
   await expect(page.locator('#loading')).toBeHidden();
   await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  const borders = page.getByRole('img', { name: 'State and province borders' });
+  await expect(borders).toBeVisible();
   await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+  await expect(borders).toBeHidden();
 });
