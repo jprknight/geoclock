@@ -1,5 +1,6 @@
 import { element } from './dom';
 import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
+import { initPrecipitationRadar } from './precipitation-radar';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
@@ -98,6 +99,7 @@ export function initPrecipitation() {
   const canvas = element<HTMLCanvasElement>('precipitation-layer');
   const badge = element('precipitation-observation');
   const legend = element('precipitation-legend');
+  const radarLegend = element('radar-legend');
   const loopButton = element<HTMLButtonElement>('precipitation-loop');
   const loopStatus = element('precipitation-loop-status');
   const context = canvas.getContext('2d');
@@ -113,6 +115,11 @@ export function initPrecipitation() {
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let view = WORLD_VIEW, renderWidth = 0;
+  let radarView: MapView | undefined;
+  const radar = initPrecipitationRadar(() => {
+    if (loop && radar.current()) stopLoop();
+    else render();
+  });
 
   function setCurrent(next?: Frame) {
     if (current?.image instanceof ImageBitmap) current.image.close();
@@ -125,30 +132,43 @@ export function initPrecipitation() {
       history = [];
     }
     const offline = !navigator.onLine;
-    const visible = enabled && (playbackFrame ?? current);
+    const localRadar = enabled && radar.current();
+    const visible = enabled && !localRadar && (playbackFrame ?? current);
     const stale = Boolean(visible && (offline || failed || Date.now() - visible.time >= STALE_AGE));
-    const text = visible
+    const imergText = visible
       ? `NASA IMERG: ${utc(visible.time).slice(0, 16).replace('T', ' ')} UTC${stale ? ' · Stale' : ''}${offline ? ' · Offline' : failed ? ' · Refresh failed' : ''}`
       : restoring ? 'Checking saved precipitation...' : offline ? 'Precipitation unavailable offline.' : failed ? 'NASA IMERG unavailable; retrying.' : 'Loading NASA IMERG precipitation...';
+    const fallback = !localRadar && radar.fallback();
+    const text = localRadar ? `NOAA radar: ${utc(localRadar.time).slice(0, 16).replace('T', ' ')} UTC`
+      : fallback ? `${fallback} · ${imergText}` : imergText;
     if (enabled && badge.textContent !== text) badge.textContent = text;
     badge.hidden = !enabled;
     badge.dataset.stale = String(stale);
-    legend.hidden = canvas.hidden = !visible;
+    legend.hidden = !visible;
+    radarLegend.hidden = !localRadar;
+    canvas.hidden = !localRadar && !visible;
+    const canvasLabel = localRadar ? 'NOAA weather radar reflectivity' : 'NASA IMERG satellite-estimated precipitation over land and oceans';
+    if (canvas.getAttribute('aria-label') !== canvasLabel) canvas.setAttribute('aria-label', canvasLabel);
     loopButton.hidden = !visible || offline || (!loop && !history.length);
-    loopStatus.hidden = !enabled || !loopStatus.textContent;
-    if (!visible || !renderWidth) return;
+    loopStatus.hidden = !enabled || Boolean(localRadar) || !loopStatus.textContent;
+    if (canvas.hidden || !renderWidth) return;
     const width = Math.min(2560, renderWidth);
     const height = width / 2;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
+    ctx.clearRect(0, 0, width, height);
+    if (localRadar) {
+      ctx.drawImage(localRadar.image, 0, 0, width, height);
+      return;
+    }
+    if (!visible) return;
     const origin = mapPosition(view, -180, 90);
     const x = Math.round(origin.x * width);
     const y = origin.y * height;
     const worldWidth = width * view.zoom;
     const worldHeight = height * view.zoom;
-    ctx.clearRect(0, 0, width, height);
     for (const left of [x - worldWidth, x, x + worldWidth]) {
       if (left >= width || left + worldWidth <= 0) continue;
       ctx.drawImage(visible.image, 0, 0, WORLD_WIDTH, WORLD_WIDTH / 2, left, y, worldWidth, worldHeight);
@@ -166,7 +186,7 @@ export function initPrecipitation() {
   }
 
   async function startLoop() {
-    if (!enabled || document.hidden || !navigator.onLine || !current || !history.length) return;
+    if (!enabled || document.hidden || !navigator.onLine || !current || !history.length || radar.current()) return;
     const controller = new AbortController();
     loop = controller;
     loopButton.textContent = 'Stop precipitation playback';
@@ -267,12 +287,15 @@ export function initPrecipitation() {
   return {
     setEnabled(value: boolean) {
       enabled = value;
+      radar.setView(enabled ? radarView : undefined);
       if (!value) cancel();
       else { render(); void enable(); }
     },
-    draw(next: MapView, earthWidth: number) {
+    draw(next: MapView, earthWidth: number, countryCode?: string) {
       view = next;
       renderWidth = earthWidth;
+      radarView = countryCode === 'USA' ? view : undefined;
+      radar.setView(enabled ? radarView : undefined);
       if (enabled) render();
     },
   };

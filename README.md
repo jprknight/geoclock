@@ -2,7 +2,7 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS and NOAA MRMS for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
@@ -72,6 +72,8 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rates over land and oceans. The basemap dims while a precipitation frame is visible so rain (green through red) and snow (cyan through purple) stand out. The map shows the latest available half-hour interval and labels its UTC observation time, typically several hours behind the live clock. Separate rain and snow color bars share a scale in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are uncolored. This is not live radar, a forecast, or a warning.
 
 The layer fetches data only when selected. **Play recent rain and snow** loads up to two earlier hourly snapshots on demand and then returns to the latest frame. Only the latest successful frame is saved for offline reloads. It is marked stale if a refresh fails or the tab goes offline, and is hidden when it reaches 24 hours old.
+
+Zoom into the United States or a US state with **Precipitation** on to switch to [NOAA MRMS weather radar](https://radar.weather.gov/) when a recent scan is available. GeoClock checks for a new scan every five minutes in those views and labels it with its own UTC scan time. The radar legend shows echo strength (dBZ), not rain rate or rain versus snow. Clear areas may be dry or may lack coverage. Radar older than 30 minutes is not used; NASA IMERG remains the fallback if radar is unavailable, including offline when an IMERG frame is cached. Recent playback is for IMERG, not radar.
 
 ## Scope and roadmap
 
