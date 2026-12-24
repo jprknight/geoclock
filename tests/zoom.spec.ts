@@ -174,6 +174,8 @@ test.describe('touch zoom', () => {
     const session = await page.context().newCDPSession(page);
     const pinch = async (x: number, y: number, from: number, to: number, changed: () => Promise<void>) => {
       const points = (radius: number) => [{ x: x - radius, y, id: 1 }, { x: x + radius, y, id: 2 }];
+      expect(await page.evaluate((starts) => starts.map(({ x, y }) => document.elementFromPoint(x, y)?.id),
+        points(from))).toEqual(['earth', 'earth']);
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(to) });
       await changed();
@@ -183,7 +185,7 @@ test.describe('touch zoom', () => {
     await expect(stage).toHaveClass(/\bregion-view\b/);
     const box = await page.locator('#earth').boundingBox();
     if (!box) throw new Error('Expected the regional map');
-    await pinch(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2), 40, 12,
+    await pinch(Math.round(box.x + box.width / 4), Math.round(box.y + box.height / 2), 40, 12,
       () => expect(stage).not.toHaveClass(/\bregion-view\b/));
     await expect(stage).not.toHaveClass(/\bregion-view\b/);
     await page.locator('#earth').tap();
