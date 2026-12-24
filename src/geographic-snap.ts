@@ -4,13 +4,14 @@ type Point = [number, number];
 type Ring = Point[];
 type Polygon = Ring[];
 interface Area { name: string; polygons: Polygon[] }
-interface Country extends Area { continent: string }
-interface Subdivision extends Area { country: string }
+export interface Country extends Area { code: string; continent: string }
+interface Subdivision extends Area { country: string; countryCode: string }
 
 export interface SnapTarget {
   kind: 'region' | 'country' | 'subdivision';
   name: string;
   view: MapView;
+  country?: Country;
 }
 
 const regions: Record<string, [number, number, number, number]> = {
@@ -143,17 +144,21 @@ let countriesPromise: Promise<Country[]> | undefined;
 let subdivisionsPromise: Promise<Subdivision[]> | undefined;
 
 export async function snapAt(longitude: number, latitude: number, level: number): Promise<SnapTarget | undefined> {
+  countriesPromise ??= load<Country>('countries').catch((error: unknown) => { countriesPromise = undefined; throw error; });
+  const countries = await countriesPromise;
   if (level === 2) {
     subdivisionsPromise ??= load<Subdivision>('subdivisions').catch((error: unknown) => { subdivisionsPromise = undefined; throw error; });
     const subdivision = (await subdivisionsPromise).find((area) => contains(area, longitude, latitude));
     return subdivision
-      ? { kind: 'subdivision', name: `${subdivision.name}, ${subdivision.country}`, view: areaView(subdivision) }
+      ? {
+        kind: 'subdivision', name: `${subdivision.name}, ${subdivision.country}`, view: areaView(subdivision),
+        country: countries.find(({ code }) => code === subdivision.countryCode),
+      }
       : undefined;
   }
-  countriesPromise ??= load<Country>('countries').catch((error: unknown) => { countriesPromise = undefined; throw error; });
-  const country = (await countriesPromise).find((area) => contains(area, longitude, latitude));
+  const country = countries.find((area) => contains(area, longitude, latitude));
   if (!country) return undefined;
-  if (level === 1) return { kind: 'country', name: country.name, view: countryView(country, longitude, latitude) };
+  if (level === 1) return { kind: 'country', name: country.name, view: countryView(country, longitude, latitude), country };
   const region = regionAt(country, longitude, latitude);
   return region ? { kind: 'region', ...region } : undefined;
 }

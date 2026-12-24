@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
-import { northAmerica, snap, unitedStates } from './geographic-helpers';
+import { borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -91,7 +91,7 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
   });
 }
 
-test('snaps from the world to North America, the United States, and Florida', async ({ page }) => {
+test('snaps to country and subdivision views with solid outlines and dotted internal borders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
@@ -100,32 +100,54 @@ test('snaps from the world to North America, the United States, and Florida', as
   await page.clock.setFixedTime(instant);
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  const borders = page.getByRole('img', { name: 'State and province borders' });
+  const borders = page.locator('#country-borders');
   await expect(borders).toBeHidden();
   const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
   await snap(page, world, -81.65, 28.5, 'North America');
   await expect(borders).toBeHidden();
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
-  await expect(borders).toBeVisible();
-  const samples = [[-102.05, 38.5], [-110, 51.5], [-113, 49]].map(([longitude, latitude]) =>
-    mapPosition(unitedStates, longitude, latitude));
-  expect(await borders.evaluate((canvas: HTMLCanvasElement, points) => {
-    const ctx = canvas.getContext('2d')!;
-    return points.map(({ x, y }) => {
-      const pixels = ctx.getImageData(Math.round(x * canvas.width) - 3, Math.round(y * canvas.height) - 3, 7, 7).data;
-      return pixels.some((alpha, i) => i % 4 === 3 && alpha > 100
-        && pixels[i - 1] === 255 && pixels[i - 2] === 255 && pixels[i - 3] === 255);
-    });
-  }, samples)).toEqual([true, false, false]);
+  const canadaProvinceBorder = [[-109.9998, 51], [-109.9997, 52]] as const;
+  const countryStyles = () => borderStyles(page, unitedStates, [
+    [[-102.04, 37], [-102.051, 40]],
+    [[-122.789, 48.993], [-95.162, 48.992]],
+    canadaProvinceBorder,
+  ]);
+  await expect.poll(countryStyles).toEqual(['dotted', 'solid', 'none']);
   await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
   const miami = page.getByRole('button', { name: 'Local time in Miami' });
   await expect(miami).toBeVisible();
-  await expect(borders).toBeHidden();
+  await expect.poll(() => borderStyles(page, florida, floridaBorders)).toEqual(['dotted', 'solid']);
   await page.locator('#earth').click();
-  await expect(borders).toBeVisible();
+  await expect.poll(countryStyles).toEqual(['dotted', 'solid', 'none']);
+  await snap(page, unitedStates, -112, 51.5, 'Alberta, Canada');
+  const alberta = regionView(-115, 54.4965, 0.9 * 180 / 11.007);
+  await expect.poll(() => borderStyles(page, alberta, [canadaProvinceBorder])).toEqual(['dotted']);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Local time in London' })).toBeVisible();
   await expect(borders).toBeHidden();
+});
+
+test('country outlines cross the antimeridian without a false border along it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/geography/countries.json', (route) => route.fulfill({ json: [{
+    code: 'FIX', name: 'Dateline Islands', continent: 'Oceania', polygons: [
+      [[[176, -20], [180, -20], [180, -14], [176, -14], [176, -20]]],
+      [[[-180, -20], [-176, -20], [-176, -14], [-180, -14], [-180, -20]]],
+    ],
+  }] }));
+  const instant = new Date('2026-03-20T00:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, 178, -17, 'Oceania');
+  await snap(page, regionView(170, -12.5, 2.16), 178, -17, 'Dateline Islands');
+  await expect.poll(() => borderStyles(page, regionView(-180, -17, 27), [
+    [[178, -20], [-178, -20]],
+    [[180, -19], [180, -15]],
+  ])).toEqual(['solid', 'none']);
 });
 
 test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {

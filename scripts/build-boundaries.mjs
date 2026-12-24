@@ -41,6 +41,7 @@ function polygons(geometry) {
 
 const countryFeatures = JSON.parse(await readFile(countriesPath, 'utf8')).features;
 const countries = countryFeatures.map((feature) => ({
+  code: feature.properties.ADM0_A3,
   name: feature.properties.NAME,
   continent: feature.properties.CONTINENT,
   polygons: polygons(feature.geometry),
@@ -48,13 +49,14 @@ const countries = countryFeatures.map((feature) => ({
 const subdivisions = JSON.parse(await readFile(subdivisionsPath, 'utf8')).features.map((feature) => ({
   name: feature.properties.name,
   country: feature.properties.admin,
+  countryCode: feature.properties.adm0_a3,
   polygons: polygons(feature.geometry),
 }));
-const namesByCode = new Map(countryFeatures.map(({ properties }) => [properties.ADM0_A3, properties.NAME]));
+const countryCodes = new Set(countries.map(({ code }) => code));
 const borders = Object.create(null);
 for (const { properties, geometry } of JSON.parse(await readFile(bordersPath, 'utf8')).features) {
-  const name = namesByCode.get(properties.adm0_a3);
-  if (!name) throw new Error(`Unmatched internal boundary country code: ${properties.adm0_a3}`);
+  const code = properties.adm0_a3;
+  if (!countryCodes.has(code)) throw new Error(`Unmatched internal boundary country code: ${code}`);
   if (geometry.type !== 'LineString' && geometry.type !== 'MultiLineString') {
     throw new Error(`Unsupported boundary geometry: ${geometry.type}`);
   }
@@ -62,7 +64,7 @@ for (const { properties, geometry } of JSON.parse(await readFile(bordersPath, 'u
   for (const path of paths) {
     const { simplified } = simplifyPath(path);
     if (simplified.length === 2 && simplified[0].every((value, i) => value === simplified[1][i])) continue;
-    (borders[name] ??= []).push(simplified);
+    (borders[code] ??= []).push(simplified);
   }
 }
 await mkdir('public/geography', { recursive: true });
