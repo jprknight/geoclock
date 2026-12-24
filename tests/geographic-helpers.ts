@@ -3,6 +3,8 @@ import { mapPosition, regionView, type MapView } from '../src/map-view';
 
 export const northAmerica = regionView(-100, 45, 1.8);
 export const unitedStates = regionView(-95.8485, 36.956, 0.9 * 360 / 57.723);
+export const bermudaRegion = regionView(-64.7668, 32.3184, 256);
+export const bermudaCountry = regionView(-64.7668, 32.3184, 0.9 * 180 / 0.1406);
 export const florida = regionView(-83.8295, 27.7715, 0.9 * 180 / 6.457);
 export const floridaBorders = [
   [[-87.594, 31], [-85.007, 31]],

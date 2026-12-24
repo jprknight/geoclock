@@ -4,6 +4,7 @@ import { solarElevation, solarPosition } from './solar';
 import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
 import { snapAt, type SnapTarget } from './geographic-snap';
 import { initCountryBorders } from './country-borders';
+import { initCountryLabels } from './country-labels';
 import { initZoomGestures } from './zoom-gestures';
 import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
@@ -139,11 +140,12 @@ async function draw() {
     if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
-      mapDetail.draw(view, canvas.width, date);
+      mapDetail.draw(view, canvas.width, date, target?.country?.code);
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width);
       timezones?.draw(view, canvas.width, canvas.height);
-      countryBorders.draw(target?.country, view, canvas.width, canvas.height);
+      countryBorders.draw(target, canvas.width, canvas.height);
+      countryLabels.draw(target?.kind === 'region' ? target : undefined);
       worldClock.setMapView(view);
       cities.setMapView(view);
       storms.draw(view, canvas.width, canvas.height);
@@ -182,6 +184,7 @@ const weatherSystems = initWeatherSystems();
 const precipitation = initPrecipitation();
 const mapDetail = initMapDetail(element<HTMLCanvasElement>('map-detail-layer'));
 const countryBorders = initCountryBorders(element<HTMLCanvasElement>('country-borders'), notify);
+const countryLabels = initCountryLabels(element('country-labels'));
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
