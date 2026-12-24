@@ -22,7 +22,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
-- Hold **Ctrl** and double-click to zoom into a location. Repeat for a closer view, click the zoomed map to step out, or press **Esc** to return to the rolling world view. Regional zoom uses the existing textures and layers, not a higher-resolution street map or political boundaries.
+- Hold **Ctrl** and double-click to zoom into a location. Repeat for a closer view, click the zoomed map to step out, or press **Esc** to return to the rolling world view. NASA GIBS provides higher-resolution Blue Marble tiles for zoomed-in daylight regions; tiles are loaded on demand, cached locally, and blended with live sunlight. This static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
@@ -35,6 +35,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | --- | --- | --- |
 | Sunlight and day/night boundary | Current UTC instant | Low-order solar ephemeris for visualization, not navigation |
 | Seasonal surface colors | Monthly 2004 Blue Marble composites blended for the current calendar month | Repeats each year; not daily satellite observations |
+| Zoomed-region map detail | NASA GIBS Blue Marble tiles, loaded on demand from zoom level 4 | Static basemap, not the seasonal blend; tile-cache storage is bounded and may be evicted |
 | Night lights | NASA Black Marble 2016 composite | Not live lights, outages, or historical reconstruction |
 | Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
@@ -103,13 +104,14 @@ The hover raster is derived from the [2026f timezones-with-oceans-1970 GeoJSON](
 
 In the repository's **Settings > Pages**, choose **GitHub Actions** as the source. Pushing `main` runs the checks and deploys the static `dist` artifact. Relative asset URLs and a scope-relative service worker support the `/geoclock/` project path. Expected site: <https://jprknight.github.io/geoclock/>.
 
-HTTPS (or localhost) is required for offline support. The first successful production visit downloads the application, imagery, and time-zone raster. The indicator changes to **Offline ready** only after service worker installation completes. Browser storage eviction or private browsing restrictions can remove cached content. Updates wait until existing app tabs are closed; reopen online to install a new version. Preferences are stored locally, not synchronized.
+HTTPS (or localhost) is required for offline support. The first successful production visit downloads the application, imagery, and time-zone raster. The indicator changes to **Offline ready** only after service worker installation completes. Browser storage eviction or private browsing restrictions can remove cached content. A ready update shows a notice; accepting it reloads that tab. Preferences are stored locally, not synchronized.
 
 ## Imagery and attribution
 
 Bundled imagery is resized NASA material, separate from the application source. NASA imagery is generally not copyrighted in the United States; individual third-party credits and NASA's [media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) still apply. No NASA or NOAA endorsement is implied, and no agency logos are used.
 
 - **Blue Marble Next Generation, with topography:** NASA Earth Observatory, monthly 2004 composites. [Source and full-resolution downloads](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/). Bundled filenames `public/textures/01.jpg` through `12.jpg`.
+- **Zoomed-region Blue Marble:** NASA EOSDIS [Global Imagery Browse Services (GIBS)](https://earthdata.nasa.gov/gibs), BlueMarble_NextGeneration Web Map Tile Service. Zoom tiles use a static Blue Marble basemap and are cached locally with a bounded tile cache.
 - **Black Marble 2016:** NASA Earth Observatory, Suomi NPP VIIRS imagery. [Source and downloads](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Bundled filename `public/textures/night.jpg`.
 - **Ocean-floor relief:** NOAA NCEI [ETOPO 2022 global relief model](https://www.ncei.noaa.gov/products/etopo-global-relief-model), sampled at 0.25-degree intervals. Bundled filename `public/textures/ocean-relief.png`; regenerate with `node scripts/build-ocean-relief.mjs`.
 - **Detailed time-zone lookup:** [Timezone Boundary Builder 2026f](https://github.com/evansiroky/timezone-boundary-builder/releases/tag/2026f), based on [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The raster and IDs are `public/textures/timezone-zones.png` and `src/timezone-zones.json`.

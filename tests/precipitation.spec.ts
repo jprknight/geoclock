@@ -11,6 +11,7 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   await page.clock.setFixedTime(NOW);
   await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/**', (route) => route.fulfill({ json: { events: [] } }));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
   const png = await page.evaluate(() => {
     const tile = document.createElement('canvas');
     tile.width = tile.height = 512;

@@ -19,6 +19,7 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
       lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     })));
+    await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
     const png = await page.evaluate(() => {
       const tile = document.createElement('canvas');
       tile.width = 64;

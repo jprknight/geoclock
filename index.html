@@ -15,6 +15,7 @@
         <div class="clock-case">
           <div id="map-stage">
             <canvas id="earth" role="img" aria-label="World map showing calculated sunlight, seasonal Earth textures, ocean-floor relief, and night lights"></canvas>
+            <canvas id="map-detail-layer" aria-label="High-resolution NASA Blue Marble imagery" hidden></canvas>
             <canvas id="weather-layer" role="img" aria-label="Optional modeled low-pressure systems" hidden></canvas>
             <canvas id="precipitation-layer" role="img" aria-label="NASA IMERG satellite-estimated precipitation over land and oceans" hidden></canvas>
             <canvas id="storm-satellite-image" role="img" aria-label="Infrared satellite imagery aligned with the map around the selected cyclone" hidden></canvas>
@@ -25,6 +26,7 @@
             <div id="city-markers" role="group" aria-label="Major city labels" hidden></div>
             <div id="weather-info">
               <p id="weather-observation" hidden></p>
+              <p id="map-detail-status" hidden></p>
               <p id="precipitation-observation" role="status" hidden></p>
               <div id="precipitation-legend" role="group" aria-label="Estimated rain and snow rates, millimeters of liquid equivalent per hour" hidden>
                 <span>Rain</span><i style="--rain: #009424"></i><span>0.2</span><i style="--rain: #ffb006"></i><span>2</span><i style="--rain: #e70000"></i><span>10</span>
@@ -98,12 +100,12 @@
       </section>
       <section id="about" class="panel" aria-labelledby="about-heading" hidden>
         <div class="panel-heading"><h2 id="about-heading">One Earth. Always changing.</h2><button id="about-close" aria-label="Close about">Close</button></div>
-        <p><span id="connection">Preparing offline cache...</span><span class="provenance">Calculated sunlight · NASA seasonal imagery (2004) · Night lights (2016)</span></p>
+        <p><span id="connection">Preparing offline cache...</span><span class="provenance">Calculated sunlight · NASA seasonal and GIBS imagery · Night lights (2016)</span></p>
         <p id="render-quality" role="status">Choosing graphics quality...</p>
         <div id="storm-footer" hidden><span id="storm-status" role="status"></span><button id="storm-reports-button" aria-controls="storm-panel" aria-expanded="false">Storm reports</button></div>
         <p>Sunlight follows the current UTC instant. Hover the map for an approximate IANA time zone and its current civil time, based on <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). The dotted white International Date Line from <a href="https://www.naturalearthdata.com/">Natural Earth</a> is illustrative.</p>
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
-        <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
+        <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. On zoomed regions, <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener noreferrer">NASA GIBS</a> supplies higher-resolution Blue Marble map tiles; these regional detail tiles are a static basemap, not a live image or the seasonal blend. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
         <p>Storms start on unless another weather setting was saved. Select None to hide weather and stop feed requests. Select the storm imagery or open Storm reports to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. NOAA GOES-East or GOES-West plays automatically where covered. The Band 13 infrared loop shows cloud-top temperatures, not rain or wind. Its approximate cloud mask may include unrelated clouds or omit parts of the storm; it is not a storm boundary.</p>
         <p id="weather-status" role="status">Weather systems are off.</p>

@@ -10,6 +10,7 @@ import { loadTimezones } from './timezones';
 import { initIssLayer } from './iss';
 import { initWeatherSystems } from './weather-systems';
 import { initPrecipitation } from './precipitation';
+import { initMapDetail } from './map-detail';
 
 type WeatherOverlay = 'none' | 'wind' | 'storms' | 'precipitation';
 interface Settings { lights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
@@ -133,6 +134,7 @@ async function draw() {
     if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
+      mapDetail.draw(view, canvas.width, date);
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width);
       timezones?.draw(view, canvas.width, canvas.height);
@@ -172,6 +174,7 @@ const storms = initStormLayer(() => panel(false), wake);
 const iss = initIssLayer(notify);
 const weatherSystems = initWeatherSystems();
 const precipitation = initPrecipitation();
+const mapDetail = initMapDetail(element<HTMLCanvasElement>('map-detail-layer'));
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
