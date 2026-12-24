@@ -132,7 +132,7 @@ test('major-city dots align with their coordinates on the map', async ({ page })
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expectReadableCityLabels(page);
-  await expect(page.locator('#city-markers .city-marker')).toHaveCount(46);
+  await expect(page.locator('#city-markers .city-marker')).toHaveCount(47);
   await expect(page.getByRole('button', { name: 'Local time in Paris', exact: true })).toHaveCount(0);
   const riyadh = page.getByRole('button', { name: 'Local time in Riyadh', exact: true });
   await expect(riyadh).toHaveClass(/\blabel-left\b/);
@@ -222,6 +222,7 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Kolkata', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
     ['Timbuktu', '3:00:00 PM', 'Africa/Bamako', 'Fri, Jan 2'],
     ['Montréal', '10:00:00 AM', 'America/Toronto', 'Fri, Jan 2'],
+    ['Hamilton, Bermuda', '11:00:00 AM', 'Atlantic/Bermuda', 'Fri, Jan 2'],
     ['Honolulu', '5:00:00 AM', 'Pacific/Honolulu', 'Fri, Jan 2'],
     ['Easter Island', '10:00:00 AM', 'Pacific/Easter', 'Fri, Jan 2'],
     ['Oslo', '4:00:00 PM', 'Europe/Oslo', 'Fri, Jan 2'],
@@ -279,7 +280,7 @@ test('crowded names yield to dots that still open city popups on small screens',
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const toggle = page.getByRole('checkbox', { name: 'Cities', exact: true });
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(47);
   await expectReadableCityLabels(page);
 
   const dotOnly = page.locator('.city-marker.dot-only').first();
@@ -295,6 +296,6 @@ test('crowded names yield to dots that still open city popups on small screens',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(47);
   await expectReadableCityLabels(page);
 });

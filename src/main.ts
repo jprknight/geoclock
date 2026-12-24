@@ -3,6 +3,7 @@ import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
 import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
 import { snapAt } from './geographic-snap';
+import { initZoomGestures } from './zoom-gestures';
 import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
@@ -252,7 +253,7 @@ element('fullscreen').onclick = async () => {
 document.addEventListener('fullscreenchange', () => {
   element('fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
-function positionAt(event: MouseEvent, view: MapView) {
+function positionAt(event: { clientX: number; clientY: number }, view: MapView) {
   const rect = canvas.getBoundingClientRect();
   return mapCoordinates(view, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
 }
@@ -264,24 +265,29 @@ function viewChanged() {
   void draw();
 }
 
-function isMapHit(event: MouseEvent) {
-  return event.target instanceof Element && Boolean(event.target.closest('#earth, .city-marker, #storm-image-details'));
+function isMapHit(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('#earth, .city-marker, #storm-image-details'));
 }
 
 map.addEventListener('click', (event) => {
-  if (event.ctrlKey && isMapHit(event)) {
+  if (event.ctrlKey && isMapHit(event.target)) {
     event.preventDefault();
     event.stopPropagation();
   }
 }, { capture: true });
 
-map.addEventListener('dblclick', async (event) => {
-  if (!event.ctrlKey || !isMapHit(event) || !renderedFrame) return;
+map.addEventListener('dblclick', (event) => {
+  if (!event.ctrlKey || !isMapHit(event.target)) return;
   event.preventDefault();
+  void zoomIn(event);
+});
+
+async function zoomIn(point: { clientX: number; clientY: number }) {
+  if (!renderedFrame) return;
   const level = regionHistory.length;
   if (level >= 3) { notify('Already at the subdivision level.'); return; }
-  if (renderedFrame.view.zoom !== (regionHistory.at(-1)?.zoom ?? 1)) return;
-  const { latitude, longitude } = positionAt(event, renderedFrame.view);
+  if (level ? renderedFrame.view !== regionHistory.at(-1) : renderedFrame.view.zoom !== 1) return;
+  const { latitude, longitude } = positionAt(point, renderedFrame.view);
   const version = ++navigationVersion;
   try {
     const target = await snapAt(longitude, latitude, level);
@@ -298,16 +304,19 @@ map.addEventListener('dblclick', async (event) => {
     console.warn('Geographic boundaries could not be loaded.', cause);
     notify('Geographic boundaries are unavailable. Try again when online.');
   }
-});
+}
+
+function zoomOut() {
+  navigationVersion++;
+  if (!regionHistory.pop()) return false;
+  viewChanged();
+  return true;
+}
+
+initZoomGestures(map, isMapHit, zoomIn, zoomOut);
 
 canvas.onclick = (event) => {
-  if (!renderedFrame) return;
-  navigationVersion++;
-  if (regionHistory.length) {
-    regionHistory.pop();
-    viewChanged();
-    return;
-  }
+  if (!renderedFrame || zoomOut()) return;
   const { latitude, longitude } = positionAt(event, renderedFrame.view);
   const sun = solarPosition(renderedFrame.date);
   const elevation = solarElevation(latitude, longitude, sun);

@@ -14,7 +14,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
-- Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
+- Dots for 47 locations, on by default, with names where they fit and ticking local time on hover or tap.
 - Reported tropical cyclone tracks and automatic, masked infrared animation within NOAA GOES-East or GOES-West coverage.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Optional satellite-estimated rain and snow with a short on-demand playback and one offline frame.
@@ -22,7 +22,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
-- Hold **Ctrl** and double-click land to snap to a region, then the selected country, then its state or other first-level subdivision. Click the zoomed map to step out, or press **Esc** to return to the rolling world view. Simplified boundaries are approximate; some small places or subdivisions may not be represented, and distant territories can make a country's view wider than its region. NASA GIBS provides higher-resolution Blue Marble tiles for zoomed-in daylight regions; tiles are loaded on demand, cached locally, and blended with live sunlight. This static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
+- Scroll up, spread two fingers, or **Ctrl**-double-click land to snap to a region, then the selected country, then its state or other first-level subdivision. Scroll down, pinch two fingers together, or click the zoomed map to step out. Press **Esc** to return to the rolling world view. Simplified boundaries are approximate; some small places or subdivisions may not be represented, and distant territories can make a country's view wider than its region. NASA GIBS provides higher-resolution Blue Marble tiles for zoomed-in daylight regions; tiles are loaded on demand, cached locally, and blended with live sunlight. This static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.

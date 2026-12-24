@@ -17,7 +17,7 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
   for (const name of ['ISS', 'Lights', 'Cities']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
-  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(46);
+  await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(47);
   await expect(page.locator('#connection')).toBeHidden();
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();

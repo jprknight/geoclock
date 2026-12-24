@@ -139,3 +139,49 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
   await snap(page, regionView(19.5, 58, 3.375), 11.58, 48.15, 'Germany');
   await snap(page, regionView(10.4375, 51.169, 0.9 * 180 / 7.78), 11.58, 48.15, 'Bayern, Germany');
 });
+
+async function gesturePoint(page: Page) {
+  const instant = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the world map');
+  const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+  const point = mapPosition(world, -81.65, 28.5);
+  return { x: Math.round(box.x + point.x * box.width), y: Math.round(box.y + point.y * box.height) };
+}
+
+test('scrolling over the map snaps in and back out', async ({ page }) => {
+  const { x, y } = await gesturePoint(page);
+  const stage = page.locator('#map-stage');
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -120);
+  await expect(page.locator('#notice')).toHaveText('North America');
+  await expect(stage).toHaveClass(/\bregion-view\b/);
+  await page.mouse.wheel(0, 120);
+  await expect(stage).not.toHaveClass(/\bregion-view\b/);
+});
+
+test.describe('touch zoom', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 420, height: 800 } });
+
+  test('spreading and pinching zoom one step at a time without triggering a click', async ({ page }) => {
+    const { x, y } = await gesturePoint(page);
+    const stage = page.locator('#map-stage');
+    const session = await page.context().newCDPSession(page);
+    const points = (radius: number) => [{ x: x - radius, y, id: 1 }, { x: x + radius, y, id: 2 }];
+    const pinch = async (from: number, to: number) => {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(to) });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await pinch(12, 40);
+    await expect(page.locator('#notice')).toHaveText('North America');
+    await expect(stage).toHaveClass(/\bregion-view\b/);
+    await pinch(40, 12);
+    await expect(stage).not.toHaveClass(/\bregion-view\b/);
+    await page.locator('#earth').tap();
+    await expect(page.locator('#location')).toContainText('Sun altitude');
+  });
+});

@@ -43,6 +43,7 @@ const majorCities: TimezoneCity[] = [
   { city: 'Kolkata', latitude: 22.533333, longitude: 88.366667, timeZone: 'Asia/Kolkata' },
   { city: 'Timbuktu', latitude: 16.77583, longitude: -3.00944, timeZone: 'Africa/Bamako' },
   { city: 'Montréal', latitude: 45.5017, longitude: -73.5673, timeZone: 'America/Toronto' },
+  { city: 'Hamilton, Bermuda', latitude: 32.2949, longitude: -64.78303, timeZone: 'Atlantic/Bermuda' },
   { city: 'Honolulu', latitude: 21.306944, longitude: -157.858333, timeZone: 'Pacific/Honolulu' },
   { city: 'Easter Island', latitude: -27.15, longitude: -109.433333, timeZone: 'Pacific/Easter' },
   { city: 'Oslo', latitude: 59.9139, longitude: 10.7522, timeZone: 'Europe/Oslo' },
