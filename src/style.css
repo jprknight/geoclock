@@ -120,6 +120,9 @@ body.idle :is(.chrome, .layer-controls) { display: none; }
   .map-clock-overlay { grid-template: "times controls date" minmax(24px, auto) / minmax(0, 1fr) auto minmax(0, 1fr); }
   .chrome { margin-bottom: 0; }
 }
+@container (min-width: 561px) {
+  .layer-controls .weather-options { grid-template-columns: auto auto; column-gap: 9px; }
+}
 @container (max-width: 560px) {
   .layer-controls { grid-template-columns: auto auto; top: 5px; right: 5px; }
 }
