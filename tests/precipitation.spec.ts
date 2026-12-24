@@ -50,10 +50,30 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   await expect(badge).toBeHidden();
   expect(domains).toBe(0);
 
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the world map');
+  const dryPixel = { x: Math.floor(box.x + .55 * box.width), y: Math.floor(box.y + .35 * box.height), width: 1, height: 1 };
+  async function dryBasemapBrightness() {
+    const png = await page.screenshot({ clip: dryPixel, scale: 'css' });
+    return page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const sample = document.createElement('canvas').getContext('2d')!;
+      sample.drawImage(image, 0, 0);
+      const [r, g, b] = sample.getImageData(0, 0, 1, 1).data;
+      return r + g + b;
+    }, png.toString('base64'));
+  }
+  const normalBrightness = await dryBasemapBrightness();
+
   await radio.check();
   await expect(badge).toContainText('2026-12-23 19:30 UTC');
   await expect(legend).toBeVisible();
   await expect(canvas).toBeVisible();
+  const precipitationBrightness = await dryBasemapBrightness();
+  expect(precipitationBrightness).toBeLessThan(normalBrightness);
+  expect(precipitationBrightness).toBeGreaterThan(0);
   expect([...tiles].sort()).toEqual(Array.from({ length: 15 }, (_, i) =>
     `/${LAYER}/${FRAME}/2km/2/${Math.floor(i / 5)}/${i % 5}.png`).sort());
 
@@ -66,8 +86,6 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
       ctx.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data[3]);
   }, points)).toEqual([255, 0, 0, 0]);
 
-  const box = await page.locator('#earth').boundingBox();
-  if (!box) throw new Error('Expected the world map');
   await page.keyboard.down('Control');
   await page.mouse.dblclick(box.x + mapFractionAtLongitude(14.5, center) * box.width, box.y + (101 / 180) * box.height);
   await page.keyboard.up('Control');

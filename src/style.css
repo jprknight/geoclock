@@ -28,6 +28,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #earth, .city-marker, #storm-image-details { touch-action: none; }
 .region-view #earth { cursor: zoom-out; }
 #map-detail-layer, #weather-layer, #precipitation-layer, #storm-satellite-image { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#precipitation-layer { background: #070b154d; }
 #weather-info { position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; justify-items: start; gap: 3px; max-width: min(340px, calc(50% - 12px)); pointer-events: none; }
 #weather-observation, #precipitation-observation, #map-detail-status { margin: 0; padding: 4px 7px; border-radius: 4px; background: #080e18c9; color: #c9f3ff; font-size: 11px; line-height: 1.4; }
 #precipitation-loop { pointer-events: auto; padding: 4px 7px; font-size: 11px; text-align: left; }
@@ -39,9 +40,16 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .wind-orange { --wind-color: #ff8528; }
 .wind-red { --wind-color: #f23634; }
 :is(#weather-observation, #precipitation-observation)[data-stale="true"] { color: #e8bc78; }
-#precipitation-legend { display: grid; grid-template-columns: repeat(7, auto); align-items: center; gap: 2px 3px; padding: 3px 5px; background: #080e18d9; border-radius: 4px; font-size: 10px; }
-#precipitation-legend i { width: 7px; height: 7px; background: var(--rain); }
-#precipitation-legend span:last-child { grid-column: 1 / -1; }
+#precipitation-legend { --rate-one: 37%; --rate-ten: 73%; display: grid; grid-template-columns: auto minmax(76px, 118px); align-items: center; gap: 3px 6px; padding: 4px 6px; background: #080e18e6; border-radius: 4px; font-size: 10px; }
+.precipitation-ramp { height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff36; }
+/* Samples of the NASA GIBS palettes on their shared logarithmic rate scale. */
+.precipitation-rain { background: linear-gradient(to right, #00764e, #45c000 26%, #c3e400 var(--rate-one), #efed00 41%, #ffb006 48%, #ff4730 62%, #e70000 var(--rate-ten), #9c0000 84%, #330000); }
+.precipitation-snow { background: linear-gradient(to right, #b1faee, #66abdc 26%, #4f73c4 var(--rate-one), #4048d2 48%, #5f2fe4 62%, #770bd1 var(--rate-ten), #770792 84%, #3a0330); }
+.precipitation-scale { grid-column: 2; position: relative; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.precipitation-scale span:nth-child(2), .precipitation-scale span:nth-child(3) { position: absolute; transform: translateX(-50%); }
+.precipitation-scale span:nth-child(2) { left: var(--rate-one); }
+.precipitation-scale span:nth-child(3) { left: var(--rate-ten); }
+.precipitation-unit { grid-column: 1 / -1; color: #b7cad3; }
 #date-line, #country-borders { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #storm-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
