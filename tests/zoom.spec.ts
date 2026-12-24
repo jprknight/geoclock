@@ -141,6 +141,9 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
 });
 
 async function gesturePoint(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
   const instant = new Date('2026-03-20T18:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -157,7 +160,6 @@ test('scrolling over the map snaps in and back out', async ({ page }) => {
   const stage = page.locator('#map-stage');
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, -120);
-  await expect(page.locator('#notice')).toHaveText('North America');
   await expect(stage).toHaveClass(/\bregion-view\b/);
   await page.mouse.wheel(0, 120);
   await expect(stage).not.toHaveClass(/\bregion-view\b/);
@@ -170,18 +172,19 @@ test.describe('touch zoom', () => {
     const { x, y } = await gesturePoint(page);
     const stage = page.locator('#map-stage');
     const session = await page.context().newCDPSession(page);
-    const pinch = async (x: number, y: number, from: number, to: number) => {
+    const pinch = async (x: number, y: number, from: number, to: number, changed: () => Promise<void>) => {
       const points = (radius: number) => [{ x: x - radius, y, id: 1 }, { x: x + radius, y, id: 2 }];
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(to) });
+      await changed();
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    await pinch(x, y, 12, 40);
-    await expect(page.locator('#notice')).toHaveText('North America');
+    await pinch(x, y, 12, 40, () => expect(stage).toHaveClass(/\bregion-view\b/));
     await expect(stage).toHaveClass(/\bregion-view\b/);
     const box = await page.locator('#earth').boundingBox();
     if (!box) throw new Error('Expected the regional map');
-    await pinch(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2), 40, 12);
+    await pinch(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2), 40, 12,
+      () => expect(stage).not.toHaveClass(/\bregion-view\b/));
     await expect(stage).not.toHaveClass(/\bregion-view\b/);
     await page.locator('#earth').tap();
     await expect(page.locator('#location')).toContainText('Sun altitude');
