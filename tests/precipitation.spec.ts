@@ -2,11 +2,13 @@ import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
 import { mockIss } from './fixtures';
+import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 const NOW = new Date('2026-12-24T01:30:00Z');
 const FRAME = '2026-12-23T19:30:00Z';
 const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
+const NOAA = 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer';
 
 test('precipitation is opt-in, plays recent frames, and keeps only the latest for offline reload', async ({ page, context }) => {
   await page.clock.setFixedTime(NOW);
@@ -130,4 +132,88 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   await expect(legend).toBeHidden();
   await page.getByRole('radio', { name: 'None' }).check();
   await expect(badge).toBeHidden();
+});
+
+test('US country and Florida views show fresh radar in place of IMERG, with an explicit fallback', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    weatherOverlay: 'none', lights: false, autoHide: false, brightness: 0.1, cities: false, iss: false,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  const blank = await page.evaluate(() => {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 512;
+    return tile.toDataURL().split(',')[1];
+  });
+  await page.route(`${GIBS}/**`, (route) => route.request().url().endsWith('.xml')
+    ? route.fulfill({ contentType: 'application/xml', body: `<Domains><DimensionDomain><Domain>${FRAME}</Domain></DimensionDomain></Domains>` })
+    : route.fulfill({ contentType: 'image/png', body: Buffer.from(blank, 'base64') }));
+
+  const echo = { lon: -81.65, lat: 28.5 };
+  const scan = Date.parse('2026-12-24T01:24:10Z');
+  let scanTime = scan;
+  const queries: string[] = [];
+  const exports: { center: number; span: number; raster: unknown }[] = [];
+  await page.route(`${NOAA}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/query')) {
+      queries.push(url.searchParams.get('where') ?? '');
+      return route.fulfill({ json: { features: [{ attributes: { objectid: 42, idp_validtime: scanTime } }] } });
+    }
+    const [west, south, east, north] = (url.searchParams.get('bbox') ?? '').split(',').map(Number);
+    const [width, height] = (url.searchParams.get('size') ?? '').split(',').map(Number);
+    exports.push({ center: (west + east) / 2, span: east - west, raster: JSON.parse(url.searchParams.get('mosaicRule') ?? 'null') });
+    const tile = await page.evaluate(({ width, height, x, y }) => {
+      const image = document.createElement('canvas');
+      image.width = width;
+      image.height = height;
+      const ctx = image.getContext('2d')!;
+      ctx.fillStyle = '#5eadcf';
+      ctx.fillRect(Math.round(x * width) - 8, Math.round(y * height) - 8, 16, 16);
+      return image.toDataURL().split(',')[1];
+    }, { width, height, x: (echo.lon - west) / (east - west), y: (north - echo.lat) / (north - south) });
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from(tile, 'base64') });
+  });
+
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(NOW).longitude, latitude: 0, zoom: 1 }, echo.lon, echo.lat, 'North America');
+  await expect(page.locator('#map-stage.region-view')).toBeVisible();
+  await snap(page, northAmerica, echo.lon, echo.lat, 'United States of America');
+  expect(queries).toHaveLength(0);
+  const badge = page.locator('#precipitation-observation');
+  const radar = page.getByRole('group', { name: /radar reflectivity/i });
+  const imerg = page.locator('#precipitation-legend');
+  const canvas = page.locator('#precipitation-layer');
+  const echoAt = (view: ReturnType<typeof regionView>) => canvas.evaluate((layer: HTMLCanvasElement, { x, y }) =>
+    Array.from(layer.getContext('2d')!.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data),
+  mapPosition(view, echo.lon, echo.lat));
+
+  await page.getByRole('radio', { name: 'Precipitation' }).check();
+  await expect(badge).toHaveText('NOAA radar: 2026-12-24 01:24 UTC');
+  await expect(radar).toBeVisible();
+  await expect(imerg).toBeHidden();
+  await expect.poll(() => echoAt(unitedStates)).toEqual([94, 173, 207, 255]);
+
+  await snap(page, unitedStates, echo.lon, echo.lat, 'Florida, United States of America');
+  await expect.poll(() => exports.length).toBe(2);
+  await expect(badge).toHaveText('NOAA radar: 2026-12-24 01:24 UTC');
+  await expect.poll(() => echoAt(florida)).toEqual([94, 173, 207, 255]);
+  expect(queries.every((where) => where.includes('CONUS'))).toBe(true);
+  expect(exports[1].center).toBeCloseTo(florida.longitude, 2);
+  expect(exports[1].span).toBeLessThan(exports[0].span);
+  expect(exports[1].raster).toEqual({ mosaicMethod: 'esriMosaicLockRaster', lockRasterIds: [42] });
+
+  scanTime = scan - 40 * 60_000;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(badge).toHaveText('NOAA radar unavailable · NASA IMERG: 2026-12-23 19:30 UTC');
+  await expect(imerg).toBeVisible();
+  await expect(radar).toBeHidden();
+  expect(exports).toHaveLength(2);
+
+  await page.keyboard.press('Escape');
+  await expect(badge).toHaveText('NASA IMERG: 2026-12-23 19:30 UTC');
+  const catalogRequests = queries.length;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(queries).toHaveLength(catalogRequests);
 });

@@ -41,6 +41,7 @@ ISS orbital elements refresh every 30 minutes. Try [CelesTrak](https://celestrak
 | NOAA GOES-East and GOES-West Band 13 infrared | Recent images of the cloud structure around an EONET cyclone within either usable disk. | Rainfall radar, wind speed, a storm warning, exact storm boundaries, or worldwide coverage. |
 | [NOAA GFS zero-hour analysis](https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/) | Global modeled surface winds and a limited selection of compact extratropical lows in **Wind** mode. | Satellite imagery, precipitation intensity, gusts, or an official storm inventory. |
 | [NASA IMERG](https://gpm.nasa.gov/data/imerg) via GIBS | Satellite-estimated half-hourly rain and snow rates over land and ocean. | Live radar, a forecast, or a storm warning; transparent areas can also mean missing data. |
+| [NOAA MRMS base reflectivity](https://radar.weather.gov/) | Recent radar echoes in US country and state views when Precipitation is on. | Surface rain rate, precipitation type, proof of dry conditions, or a warning. |
 
 ### Storm reports and animation
 
@@ -59,6 +60,7 @@ ISS orbital elements refresh every 30 minutes. Try [CelesTrak](https://celestrak
 - GFS publishes analyses in six-hour cycles. Use the analysis UTC time, not fetch time. Keep the last processed result when offline; mark it stale after 12 hours or when offline or a refresh failed.
 - Global NASA GIBS cloud fraction and a colder-cloud variant were tried and removed. Layers of clouds looked like a blanket and did not identify distinct storms or fronts. Cold clouds alone are not evidence of a severe storm. Wind-speed shading with no wind-flow lines was the chosen visualization; pressure outlines were not the final design.
 - [Precipitation](../src/precipitation.ts) is a separate, opt-in mode using NASA GIBS half-hourly IMERG imagery. The compact WMTS Domains endpoint discovers published UTC intervals; every tile in a frame uses the same timestamp. At zoom 2 the EPSG:4326 matrix has 5 by 3 tiles spanning 81 degrees each, so crop its padded east and south edges before wrapping the global raster. On-demand playback fetches at most two older hourly snapshots and returns to the latest. Only the latest complete frame is saved as one timestamped PNG in Cache Storage for offline reloads; the display limit remains 24 hours after observation.
+- [US radar](../src/precipitation-radar.ts) queries NOAA's CONUS, Alaska, or Hawaii scan catalog, then locks the geographic PNG export to that raster ID so the UTC label matches the pixels. It is opt-in with Precipitation and only requested at US country or subdivision depth. Refresh every five minutes while visible, reject scans at least 30 minutes old, and fall back to IMERG when radar cannot be shown. NOAA reflectivity gets its own legend and is not cached offline.
 
 ## Offline, deployment, and regression lessons
 

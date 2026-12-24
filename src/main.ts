@@ -142,7 +142,7 @@ async function draw() {
       map.classList.toggle('region-view', view.zoom > 1);
       mapDetail.draw(view, canvas.width, date, target?.country?.code);
       weatherSystems.draw(view, canvas.width);
-      precipitation.draw(view, canvas.width);
+      precipitation.draw(view, canvas.width, target?.country?.code);
       timezones?.draw(view, canvas.width, canvas.height);
       countryBorders.draw(target, canvas.width, canvas.height);
       countryLabels.draw(target?.kind === 'region' ? target : undefined);
