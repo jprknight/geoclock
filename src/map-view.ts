@@ -7,7 +7,6 @@ export interface MapView {
 }
 
 export const WORLD_VIEW: MapView = { longitude: 0, latitude: 0, zoom: 1 };
-export const ZOOM_LEVELS = [4, 8, 16, 32];
 
 export function regionView(longitude: number, latitude: number, zoom: number): MapView {
   const limit = 90 * (1 - 1 / zoom);

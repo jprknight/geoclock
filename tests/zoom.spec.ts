@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
+import { mapPosition, regionView } from '../src/map-view';
+import { northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -42,35 +44,37 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
     const box = await map.boundingBox();
     if (!box) throw new Error('Expected the world map');
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const sample = () => map.evaluate((canvas: HTMLCanvasElement) => {
-      const x = Math.floor(canvas.width / 2), y = Math.floor(canvas.height / 2);
+    const sample = (position = { x: 0.5, y: 0.5 }) => map.evaluate((canvas: HTMLCanvasElement, point) => {
+      const x = Math.floor(canvas.width * point.x), y = Math.floor(canvas.height * point.y);
       const gl = canvas.getContext('webgl2');
       if (!gl) return Array.from(canvas.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3));
       const pixel = new Uint8Array(4);
       gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       return Array.from(pixel.slice(0, 3));
-    });
+    }, position);
     const darwin = page.getByRole('button', { name: 'Local time in Darwin' });
     const london = page.getByRole('button', { name: 'Local time in London' });
     const darwinBefore = await darwin.boundingBox();
     if (!darwinBefore) throw new Error('Expected the Darwin marker');
     expect(await sample()).toEqual([255, 0, 0]);
 
+    const oceania = regionView(170, -12.5, 2.16);
+    const regionalPoint = mapPosition(oceania, 130.84, -16.46);
     await zoomAt(page, box.x + mapFractionAtLongitude(130.84, solarPosition(instant).longitude) * box.width,
       box.y + (90 + 16.46) / 180 * box.height);
+    await expect(page.locator('#notice')).toHaveText('Oceania');
     await expect.poll(async () => {
-      const [red, , blue] = await sample();
+      const [red, , blue] = await sample(regionalPoint);
       return red === 0 && blue > 0 && blue < 60;
     }).toBe(true);
     await expect(london).toBeHidden();
-    await page.mouse.move(center.x, center.y);
+    await page.mouse.move(box.x + regionalPoint.x * box.width, box.y + regionalPoint.y * box.height);
     await expect(page.getByRole('tooltip')).toContainText('Australia/Darwin');
     const regionalDarwin = await darwin.boundingBox();
     if (!regionalDarwin) throw new Error('Expected the Darwin marker in the regional view');
-    expect(Math.abs(regionalDarwin.x + regionalDarwin.width / 2 - center.x)).toBeLessThan(3);
-
-    await zoomAt(page, center.x, center.y);
-    await expect.poll(async () => (await darwin.boundingBox())?.y ?? box.y).toBeLessThan(regionalDarwin.y - 20);
+    await zoomAt(page, box.x + regionalPoint.x * box.width, box.y + regionalPoint.y * box.height);
+    await expect(page.locator('#notice')).toHaveText('Australia');
+    await expect.poll(async () => (await darwin.boundingBox())?.x).not.toBeCloseTo(regionalDarwin.x, 0);
     await page.mouse.click(center.x, center.y);
     await expect.poll(async () => (await darwin.boundingBox())?.y).toBeCloseTo(regionalDarwin.y, 0);
     await page.mouse.click(center.x, center.y);
@@ -86,3 +90,52 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
     await expect(london).toBeVisible();
   });
 }
+
+test('snaps from the world to North America, the United States, and Florida', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  const instant = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+  await snap(page, world, -81.65, 28.5, 'North America');
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+  const miami = page.getByRole('button', { name: 'Local time in Miami' });
+  await expect(miami).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Local time in London' })).toBeVisible();
+});
+
+test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  const instant = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.route('**/geography/countries.json', (route) => route.fulfill({ status: 503 }));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+  await snap(page, world, -52.6, 4.5, 'Geographic boundaries are unavailable. Try again when online.');
+  await page.unroute('**/geography/countries.json');
+  await snap(page, world, -140, 0, 'No land boundary found here. Try another location.');
+  await snap(page, world, -52.6, 4.5, 'South America');
+});
+
+test('snaps to a first-level subdivision outside North America', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  const instant = new Date('2026-03-20T12:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, 11.58, 48.15, 'Europe');
+  await snap(page, regionView(19.5, 58, 3.375), 11.58, 48.15, 'Germany');
+  await snap(page, regionView(10.4375, 51.169, 0.9 * 180 / 7.78), 11.58, 48.15, 'Bayern, Germany');
+});

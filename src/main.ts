@@ -1,7 +1,8 @@
 import './style.css';
 import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
-import { mapCoordinates, regionView, WORLD_VIEW, ZOOM_LEVELS, type MapView } from './map-view';
+import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
+import { snapAt } from './geographic-snap';
 import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
@@ -51,6 +52,7 @@ let lastDraw = 0;
 let pendingDraws = 0;
 let renderedFrame: { date: Date; view: MapView } | undefined;
 const regionHistory: MapView[] = [];
+let navigationVersion = 0;
 let idleTimer: ReturnType<typeof setTimeout>;
 let noticeTimer: ReturnType<typeof setTimeout>;
 let lastError = '';
@@ -273,18 +275,34 @@ map.addEventListener('click', (event) => {
   }
 }, { capture: true });
 
-map.addEventListener('dblclick', (event) => {
+map.addEventListener('dblclick', async (event) => {
   if (!event.ctrlKey || !isMapHit(event) || !renderedFrame) return;
   event.preventDefault();
-  const zoom = ZOOM_LEVELS[regionHistory.length];
-  if (zoom === undefined || renderedFrame.view.zoom !== (regionHistory.at(-1)?.zoom ?? 1)) return;
+  const level = regionHistory.length;
+  if (level >= 3) { notify('Already at the subdivision level.'); return; }
+  if (renderedFrame.view.zoom !== (regionHistory.at(-1)?.zoom ?? 1)) return;
   const { latitude, longitude } = positionAt(event, renderedFrame.view);
-  regionHistory.push(regionView(longitude, latitude, zoom));
-  viewChanged();
+  const version = ++navigationVersion;
+  try {
+    const target = await snapAt(longitude, latitude, level);
+    if (version !== navigationVersion) return;
+    if (!target) {
+      notify(level === 2 ? 'No subdivision boundary found here. Try another location.' : 'No land boundary found here. Try another location.');
+      return;
+    }
+    regionHistory.push(target.view);
+    notify(target.name);
+    viewChanged();
+  } catch (cause) {
+    if (version !== navigationVersion) return;
+    console.warn('Geographic boundaries could not be loaded.', cause);
+    notify('Geographic boundaries are unavailable. Try again when online.');
+  }
 });
 
 canvas.onclick = (event) => {
   if (!renderedFrame) return;
+  navigationVersion++;
   if (regionHistory.length) {
     regionHistory.pop();
     viewChanged();
@@ -318,6 +336,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 document.addEventListener('keydown', (event) => {
   wake();
   if (event.key === 'Escape') {
+    navigationVersion++;
     if (storms.closePanel()) return;
     const wasOpen = !about.hidden;
     panel(false);

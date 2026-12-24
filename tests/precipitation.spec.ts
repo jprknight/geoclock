@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
+import { mapPosition, regionView } from '../src/map-view';
 import { mockIss } from './fixtures';
 
 const NOW = new Date('2026-12-24T01:30:00Z');
@@ -68,13 +69,14 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   const box = await page.locator('#earth').boundingBox();
   if (!box) throw new Error('Expected the world map');
   await page.keyboard.down('Control');
-  await page.mouse.dblclick(box.x + mapFractionAtLongitude(11, center) * box.width, box.y + (101 / 180) * box.height);
+  await page.mouse.dblclick(box.x + mapFractionAtLongitude(14.5, center) * box.width, box.y + (101 / 180) * box.height);
   await page.keyboard.up('Control');
-  const centerAlpha = () => canvas.evaluate((layer: HTMLCanvasElement) =>
-    layer.getContext('2d')!.getImageData(layer.width / 2, layer.height / 2, 1, 1).data[3]);
-  await expect.poll(centerAlpha).toBe(255);
+  const selectedPoint = mapPosition(regionView(14.5, 1, 2.4), 14.5, -11);
+  const selectedAlpha = () => canvas.evaluate((layer: HTMLCanvasElement, point) =>
+    layer.getContext('2d')!.getImageData(Math.floor(layer.width * point.x), Math.floor(layer.height * point.y), 1, 1).data[3], selectedPoint);
+  await expect.poll(selectedAlpha).toBe(255);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect.poll(centerAlpha).toBe(0);
+  await expect.poll(selectedAlpha).toBe(0);
 
   const play = page.getByRole('button', { name: 'Play recent rain and snow' });
   await expect(play).toBeVisible();

@@ -22,7 +22,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
-- Hold **Ctrl** and double-click to zoom into a location. Repeat for a closer view, click the zoomed map to step out, or press **Esc** to return to the rolling world view. NASA GIBS provides higher-resolution Blue Marble tiles for zoomed-in daylight regions; tiles are loaded on demand, cached locally, and blended with live sunlight. This static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
+- Hold **Ctrl** and double-click land to snap to a region, then the selected country, then its state or other first-level subdivision. Click the zoomed map to step out, or press **Esc** to return to the rolling world view. Simplified boundaries are approximate; some small places or subdivisions may not be represented, and distant territories can make a country's view wider than its region. NASA GIBS provides higher-resolution Blue Marble tiles for zoomed-in daylight regions; tiles are loaded on demand, cached locally, and blended with live sunlight. This static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
@@ -100,6 +100,8 @@ The build includes TypeScript checking and generates a versioned offline cache. 
 
 The hover raster is derived from the [2026f timezones-with-oceans-1970 GeoJSON](https://github.com/evansiroky/timezone-boundary-builder/releases/tag/2026f). To regenerate, install Pillow and run `python scripts/build-timezone-raster.py path-to-timezones-with-oceans-1970.geojson.zip`. Ordinary builds use the checked-in raster and work offline.
 
+Snapping uses simplified Natural Earth 50m country and 10m first-level subdivision polygons, bundled for offline use. To regenerate, download the corresponding GeoJSON files from the [2024-01-24 Natural Earth GeoJSON snapshot](https://github.com/martynafford/natural-earth-geojson/tree/0b9a6ceb0a7032713abd9460ac1e995a9c60cd1e), then run `node scripts/build-boundaries.mjs path-to-countries.json path-to-subdivisions.json`. Simplification, source age, disputed areas, and coverage limit precision; these are not authoritative boundaries.
+
 ## Publish
 
 In the repository's **Settings > Pages**, choose **GitHub Actions** as the source. Pushing `main` runs the checks and deploys the static `dist` artifact. Relative asset URLs and a scope-relative service worker support the `/geoclock/` project path. Expected site: <https://jprknight.github.io/geoclock/>.
@@ -116,5 +118,6 @@ Bundled imagery is resized NASA material, separate from the application source. 
 - **Ocean-floor relief:** NOAA NCEI [ETOPO 2022 global relief model](https://www.ncei.noaa.gov/products/etopo-global-relief-model), sampled at 0.25-degree intervals. Bundled filename `public/textures/ocean-relief.png`; regenerate with `node scripts/build-ocean-relief.mjs`.
 - **Detailed time-zone lookup:** [Timezone Boundary Builder 2026f](https://github.com/evansiroky/timezone-boundary-builder/releases/tag/2026f), based on [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The raster and IDs are `public/textures/timezone-zones.png` and `src/timezone-zones.json`.
 - **International Date Line:** public-domain Natural Earth [geographic lines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-geographic-lines/), bundled in `src/international-date-line.json`.
+- **Geographic snapping:** public-domain Natural Earth [countries](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/) and [states and provinces](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/), simplified from the linked GeoJSON snapshot.
 - **ISS orbital elements:** [CelesTrak](https://celestrak.org/NORAD/elements/), propagated with [satellite.js](https://github.com/shashwatak/satellite-js).
 - Exact resized download URLs are recorded in `scripts/download-textures.mjs`.
