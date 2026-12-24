@@ -31,10 +31,12 @@
                 <span>Snow</span><i style="--rain: #8febf1"></i><span>0.2</span><i style="--rain: #4048d2"></i><span>2</span><i style="--rain: #770bd1"></i><span>10</span>
                 <span>mm/h liquid equivalent</span>
               </div>
+              <button id="precipitation-loop" type="button" aria-controls="precipitation-layer precipitation-observation" hidden>Play recent rain and snow</button>
+              <p id="precipitation-loop-status" role="status" hidden></p>
               <p id="weather-legend" aria-label="Modeled wind speed in knots: green 20 to 33, yellow 34 to 47, orange 48 to 63, red 64 and above. Below 20 is transparent." hidden><span>Wind kt</span> <span class="wind-green">20</span> <span class="wind-yellow">34</span> <span class="wind-orange">48</span> <span class="wind-red">64+</span></p>
             </div>
             <div id="storm-satellite-controls" role="group" aria-label="Cyclone satellite playback" hidden>
-              <span>NOAA GOES-West infrared · approximate cloud mask</span>
+              <span id="storm-satellite-source"></span>
               <span>Scan: <time id="storm-satellite-time"></time></span>
               <span id="storm-satellite-frame-status"></span>
               <div>
@@ -48,7 +50,7 @@
                 <label><input id="weather-none" type="radio" name="weather-overlay"> None</label>
                 <label><input id="weather-toggle" type="radio" name="weather-overlay" aria-controls="weather-layer" title="Wind (W)"> Wind</label>
                 <label><input id="storms-toggle" type="radio" name="weather-overlay" aria-controls="storm-satellite-image storm-track storm-footer" checked> Storms</label>
-                <label><input id="precipitation-toggle" type="radio" name="weather-overlay" aria-controls="precipitation-layer precipitation-observation precipitation-legend"> Precipitation</label>
+                <label><input id="precipitation-toggle" type="radio" name="weather-overlay" aria-controls="precipitation-layer precipitation-observation precipitation-legend precipitation-loop"> Precipitation</label>
               </fieldset>
               <fieldset>
                 <legend>Display</legend>
@@ -83,6 +85,7 @@
         </div>
       </div>
       <div id="messages"><p id="error" role="alert" hidden></p><p id="notice" role="status"></p></div>
+      <aside id="app-update" aria-label="GeoClock update" hidden><span role="status">Update available</span><button id="app-update-apply" type="button">Reload to update</button></aside>
       <section id="storm-panel" class="panel" aria-labelledby="storm-heading" hidden>
         <div class="panel-heading"><h2 id="storm-heading">Tropical cyclone reports</h2><button id="storm-close" aria-label="Close storm reports">Close</button></div>
         <p id="storm-panel-status"></p>
@@ -102,9 +105,9 @@
         <p>Cities is on by default. Names appear where there is room. Hover, focus, or tap a dot or name for that city's current local time. Use Cities to hide or show the layer.</p>
         <p>NASA <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a> monthly composites (2004) blend between mid-month anchors. NASA <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener noreferrer">Black Marble</a> (2016) supplies night lights. Neither is live imagery.</p>
         <p>Ocean relief is an experiment: sampled NOAA ETOPO 2022 bathymetry adds blue depth shading and subtle seafloor relief. It is static, not live ocean conditions. Turn it off here to compare with the original map.</p>
-        <p>Storms start on unless another weather setting was saved. Select None to hide weather and stop feed requests. Select the storm imagery or open Storm reports to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. The NOAA Band 13 infrared loop shows cloud-top temperatures, not rain or wind. Its approximate cloud mask may include unrelated clouds or omit parts of the storm; it is not a storm boundary.</p>
+        <p>Storms start on unless another weather setting was saved. Select None to hide weather and stop feed requests. Select the storm imagery or open Storm reports to see recent positions reported by NASA EONET. Reports require a connection and aren't cached offline. NOAA GOES-East or GOES-West plays automatically where covered. The Band 13 infrared loop shows cloud-top temperatures, not rain or wind. Its approximate cloud mask may include unrelated clouds or omit parts of the storm; it is not a storm boundary.</p>
         <p id="weather-status" role="status">Weather systems are off.</p>
-        <p><a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a> estimates half-hour rain and snow rates over land and oceans. The timestamp is the UTC observation interval start, typically several hours behind the live clock. Rates are in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are transparent. This is not live radar or a warning.</p>
+        <p><a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a> estimates half-hour rain and snow rates over land and oceans. The timestamp is the UTC observation interval start, typically several hours behind the live clock. Rates are in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are transparent. The optional playback shows up to two hours of movement and returns to the latest observation. The last successful frame can survive an offline reload for up to 24 hours after observation. This is not live radar or a warning.</p>
         <p><a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/">NOAA Global Forecast System (GFS) analysis</a> supplies pressure and winds. Colors show modeled 10 m wind speeds globally, not gusts: green 20–33, yellow 34–47, orange 48–63, red 64+ knots. Winds below 20 knots are unshaded. The blue L marks a selected modeled low and its central pressure in hPa; these markers exclude the tropics. Strong winds can occur outside lows and do not alone identify a storm. This experimental display is not a warning or a forecast. Its UTC label is the model analysis time, not an observation or download time. The last analysis remains available offline and is marked stale.</p>
         <p>The ISS marker and yellow dotted ground track are estimates from <a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements</a>, with <a href="https://wheretheiss.at/w/developer">Where the ISS at?</a> as a fallback, not live observations. The line covers the previous 30 and next 60 minutes. Elements older than three days are not displayed.</p>
         <p id="iss-status">ISS tracking is loading.</p>

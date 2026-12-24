@@ -229,25 +229,29 @@ test('a complete seasonal atlas survives an offline reload on a project subpath'
   await expect(page.locator('#error')).toBeHidden();
 });
 
-test('a failed texture is visible to the user and recovers when connectivity returns', async ({ page }) => {
-  await page.route('**/textures/*.jpg', (route) => route.abort());
-  await page.goto('./');
-  await expect(page.locator('#error')).toBeVisible();
-  await expect(page.locator('#loading')).toBeHidden();
-  await page.unroute('**/textures/*.jpg');
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#solar-summary')).toHaveCount(0);
-});
+test.describe('network recovery without an offline cache', () => {
+  test.use({ serviceWorkers: 'block' });
 
-test('a failed time-zone dataset reports the error and retries when connectivity returns', async ({ page }) => {
-  await page.route('**/textures/timezone-zones.png', (route) => route.abort());
-  await page.goto('./');
-  await expect(page.locator('#error')).toBeVisible();
-  await page.unroute('**/textures/timezone-zones.png');
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.locator('#error')).toBeHidden();
-  await expect(page.locator('#date-line')).toBeVisible();
+  test('a failed texture is visible to the user and recovers when connectivity returns', async ({ page }) => {
+    await page.route('**/textures/*.jpg', (route) => route.abort());
+    await page.goto('./');
+    await expect(page.locator('#error')).toBeVisible();
+    await expect(page.locator('#loading')).toBeHidden();
+    await page.unroute('**/textures/*.jpg');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.locator('#error')).toBeHidden();
+    await expect(page.locator('#solar-summary')).toHaveCount(0);
+  });
+
+  test('a failed time-zone dataset reports the error and retries when connectivity returns', async ({ page }) => {
+    await page.route('**/textures/timezone-zones.png', (route) => route.abort());
+    await page.goto('./');
+    await expect(page.locator('#error')).toBeVisible();
+    await page.unroute('**/textures/timezone-zones.png');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.locator('#error')).toBeHidden();
+    await expect(page.locator('#date-line')).toBeVisible();
+  });
 });
 
 test('the complete 2:1 map fills available space and centers the controls in the clock row when they fit', async ({ page }) => {

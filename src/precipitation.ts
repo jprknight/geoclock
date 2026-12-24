@@ -4,6 +4,7 @@ import { mapFractionAtLongitude } from './solar';
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
 const HOUR = 60 * 60_000;
+const INTERVAL = HOUR / 2;
 const MAX_AGE = 24 * HOUR;
 const STALE_AGE = 8 * HOUR;
 const REFRESH = 15 * 60_000;
@@ -11,7 +12,12 @@ const TILE = 512;
 // The GIBS 2km matrix at zoom 2 pads its last row and column; each tile spans 81 degrees.
 const COLUMNS = 5, ROWS = 3;
 const WORLD_WIDTH = 360 / 81 * TILE;
+const FRAME_WIDTH = Math.ceil(WORLD_WIDTH / 2) * 2;
 const utc = (time: number) => new Date(time).toISOString().replace('.000Z', 'Z');
+const cacheName = `geoclock-precipitation-v1-${import.meta.env.BASE_URL}`;
+const cacheKey = new URL(`${import.meta.env.BASE_URL}precipitation-frame`, location.origin);
+type Frame = { time: number; image: CanvasImageSource };
+const recent = (time: number, now: number) => time <= now && now - time < MAX_AGE;
 
 async function get(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -20,21 +26,31 @@ async function get(url: string, signal: AbortSignal) {
 }
 
 async function latestObservation(now: number, signal: AbortSignal) {
-  const end = Math.floor(now / 60_000) * 60_000;
+  const end = Math.floor(now / INTERVAL) * INTERVAL;
   const url = `${SERVICE}/1.0.0/${LAYER}/2km/all/${utc(end - MAX_AGE)}--${utc(end)}.xml`;
   const xml = new DOMParser().parseFromString(await (await get(url, signal)).text(), 'application/xml');
   if (xml.documentElement.localName !== 'Domains') throw new Error('Invalid NASA GIBS time domain.');
-  const times = Array.from(xml.querySelectorAll('DimensionDomain > Domain')).flatMap((domain) =>
-    [...(domain.textContent ?? '').matchAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g)]
-      .map(([value]) => Date.parse(value)));
-  const latest = Math.max(...times.filter((time) => time <= now && now - time < MAX_AGE));
+  const times = new Set<number>();
+  for (const domain of xml.querySelectorAll('DimensionDomain > Domain')) {
+    for (const entry of (domain.textContent ?? '').trim().split(/[\s,]+/)) {
+      const [start, stop, step] = entry.split('/');
+      const last = Date.parse(stop ?? start);
+      if (!recent(last, now)) continue;
+      times.add(last);
+      if (step === 'PT30M') {
+        const earliest = Math.max(Date.parse(start), now - MAX_AGE + 1);
+        for (let time = last - INTERVAL; time >= earliest; time -= INTERVAL) times.add(time);
+      }
+    }
+  }
+  const latest = Math.max(...times);
   if (!Number.isFinite(latest)) throw new Error('NASA GIBS has no precipitation observation in the past 24 hours.');
-  return latest;
+  return { latest, history: [latest - 2 * HOUR, latest - HOUR].filter((time) => times.has(time)) };
 }
 
 async function loadFrame(time: number, signal: AbortSignal) {
   const frame = document.createElement('canvas');
-  frame.width = Math.ceil(WORLD_WIDTH / 2) * 2;
+  frame.width = FRAME_WIDTH;
   frame.height = frame.width / 2;
   const context = frame.getContext('2d');
   if (!context) throw new Error('A canvas is unavailable for precipitation imagery.');
@@ -51,31 +67,75 @@ async function loadFrame(time: number, signal: AbortSignal) {
   return frame;
 }
 
+async function restoreFrame() {
+  const cache = await caches.open(cacheName);
+  const saved = await cache.match(cacheKey.href);
+  if (!saved) return;
+  const time = Date.parse(saved.headers.get('X-Observation-Time') ?? '');
+  if (!recent(time, Date.now())) {
+    await cache.delete(cacheKey.href);
+    return;
+  }
+  const image = await createImageBitmap(await saved.blob());
+  if (image.width !== FRAME_WIDTH || image.height !== FRAME_WIDTH / 2) {
+    image.close();
+    await cache.delete(cacheKey.href);
+    throw new Error('Cached precipitation has invalid dimensions.');
+  }
+  return { time, image };
+}
+
+async function saveFrame(time: number, image: HTMLCanvasElement) {
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    image.toBlob((result) => result ? resolve(result) : reject(new Error('Could not encode precipitation.')), 'image/png'));
+  const cache = await caches.open(cacheName);
+  await cache.put(cacheKey.href, new Response(blob, {
+    headers: { 'Content-Type': 'image/png', 'X-Observation-Time': utc(time) },
+  }));
+}
+
 export function initPrecipitation() {
   const canvas = element<HTMLCanvasElement>('precipitation-layer');
   const badge = element('precipitation-observation');
   const legend = element('precipitation-legend');
+  const loopButton = element<HTMLButtonElement>('precipitation-loop');
+  const loopStatus = element('precipitation-loop-status');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('A canvas is unavailable for precipitation.');
   const ctx = context;
-  let enabled = false, failed = false;
-  let current: { time: number; image: HTMLCanvasElement } | undefined;
+  let enabled = false, failed = false, restoring = false;
+  let restored = false;
+  let current: Frame | undefined;
+  let history: number[] = [];
+  let loop: AbortController | undefined;
+  let loopTimer: ReturnType<typeof setTimeout> | undefined;
+  let playbackFrame: Frame | undefined;
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let longitude = 0, renderWidth = 0;
 
+  function setCurrent(next?: Frame) {
+    if (current?.image instanceof ImageBitmap) current.image.close();
+    current = next;
+  }
+
   function render() {
-    if (current && Date.now() - current.time >= MAX_AGE) current = undefined;
+    if (current && !recent(current.time, Date.now())) {
+      setCurrent();
+      history = [];
+    }
     const offline = !navigator.onLine;
-    const visible = enabled && current;
+    const visible = enabled && (playbackFrame ?? current);
     const stale = Boolean(visible && (offline || failed || Date.now() - visible.time >= STALE_AGE));
     const text = visible
       ? `NASA IMERG: ${utc(visible.time).slice(0, 16).replace('T', ' ')} UTC${stale ? ' · Stale' : ''}${offline ? ' · Offline' : failed ? ' · Refresh failed' : ''}`
-      : offline ? 'Precipitation unavailable offline.' : failed ? 'NASA IMERG unavailable; retrying.' : 'Loading NASA IMERG precipitation...';
+      : restoring ? 'Checking saved precipitation...' : offline ? 'Precipitation unavailable offline.' : failed ? 'NASA IMERG unavailable; retrying.' : 'Loading NASA IMERG precipitation...';
     if (enabled && badge.textContent !== text) badge.textContent = text;
     badge.hidden = !enabled;
     badge.dataset.stale = String(stale);
     legend.hidden = canvas.hidden = !visible;
+    loopButton.hidden = !visible || offline || (!loop && !history.length);
+    loopStatus.hidden = !enabled || !loopStatus.textContent;
     if (!visible || !renderWidth) return;
     const width = Math.min(2560, renderWidth);
     const height = width / 2;
@@ -89,25 +149,74 @@ export function initPrecipitation() {
     ctx.drawImage(visible.image, 0, 0, WORLD_WIDTH, WORLD_WIDTH / 2, x, 0, width, height);
   }
 
+  function stopLoop(message = '') {
+    loop?.abort();
+    loop = undefined;
+    clearTimeout(loopTimer);
+    playbackFrame = undefined;
+    loopButton.textContent = 'Play recent rain and snow';
+    loopStatus.textContent = message;
+    render();
+  }
+
+  async function startLoop() {
+    if (!enabled || document.hidden || !navigator.onLine || !current || !history.length) return;
+    const controller = new AbortController();
+    loop = controller;
+    loopButton.textContent = 'Stop precipitation playback';
+    loopStatus.textContent = 'Loading earlier precipitation...';
+    render();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
+    try {
+      const frames: Frame[] = [];
+      for (const time of history) frames.push({ time, image: await loadFrame(time, signal) });
+      signal.throwIfAborted();
+      loopStatus.textContent = 'Recent precipitation playback';
+      function next() {
+        const frame = frames.shift();
+        if (!frame) { stopLoop(); return; }
+        playbackFrame = frame;
+        render();
+        loopTimer = setTimeout(next, 900);
+      }
+      next();
+    } catch (cause) {
+      if (loop !== controller) return;
+      console.warn('NASA IMERG precipitation playback could not be loaded.', cause);
+      stopLoop('Earlier precipitation unavailable; showing the latest frame.');
+    }
+  }
+
   function cancel() {
     clearTimeout(timer);
     request?.abort();
     request = undefined;
+    stopLoop();
   }
 
   async function refresh() {
-    if (!enabled || request || document.hidden || !navigator.onLine) return;
+    if (!enabled || restoring || request || document.hidden || !navigator.onLine) return;
     clearTimeout(timer);
     const controller = new AbortController();
     request = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
     try {
-      const time = await latestObservation(Date.now(), signal);
+      const observation = await latestObservation(Date.now(), signal);
+      const time = observation.latest;
       if (!current || time > current.time) {
         const image = await loadFrame(time, signal);
         signal.throwIfAborted();
-        current = { time, image };
+        setCurrent({ time, image });
+        history = observation.history;
+        failed = false;
+        render();
+        if ('caches' in window) {
+          try { await saveFrame(time, image); }
+          catch (cause) { console.warn('Precipitation could not be saved for offline use.', cause); }
+        }
       }
+      if (request !== controller) return;
+      if (current?.time === time) history = observation.history;
       failed = false;
     } catch (cause) {
       if (request !== controller) return;
@@ -123,8 +232,27 @@ export function initPrecipitation() {
     }
   }
 
+  async function enable() {
+    if (!restored && !restoring && 'caches' in window) {
+      restoring = true;
+      render();
+      try {
+        const saved = await restoreFrame();
+        if (saved) setCurrent(saved);
+      } catch (cause) {
+        console.warn('Saved precipitation could not be restored.', cause);
+      } finally {
+        restoring = false;
+        restored = true;
+        render();
+      }
+    }
+    void refresh();
+  }
+
+  loopButton.onclick = () => { if (loop) stopLoop(); else void startLoop(); };
   window.addEventListener('online', () => { render(); void refresh(); });
-  window.addEventListener('offline', () => { cancel(); render(); });
+  window.addEventListener('offline', cancel);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cancel();
     else { render(); void refresh(); }
@@ -134,8 +262,7 @@ export function initPrecipitation() {
     setEnabled(value: boolean) {
       enabled = value;
       if (!value) cancel();
-      render();
-      if (value) void refresh();
+      else { render(); void enable(); }
     },
     draw(centerLongitude: number, earthWidth: number) {
       longitude = centerLongitude;

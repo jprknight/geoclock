@@ -7,7 +7,7 @@ const FRAME = '2026-12-23T19:30:00Z';
 const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
 
-test('precipitation is opt-in and renders one timestamped global frame with transparent gaps', async ({ page }) => {
+test('precipitation is opt-in, plays recent frames, and keeps only the latest for offline reload', async ({ page, context }) => {
   await page.clock.setFixedTime(NOW);
   await mockIss(page);
   await page.route('https://eonet.gsfc.nasa.gov/**', (route) => route.fulfill({ json: { events: [] } }));
@@ -63,14 +63,36 @@ test('precipitation is opt-in and renders one timestamped global frame with tran
       ctx.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data[3]);
   }, points)).toEqual([255, 0, 0, 0]);
 
+  const play = page.getByRole('button', { name: 'Play recent rain and snow' });
+  await expect(play).toBeVisible();
+  await play.click();
+  await expect(badge).toContainText('2026-12-23 17:30 UTC');
+  await expect(badge).toContainText('2026-12-23 18:30 UTC');
+  await expect(badge).toContainText('2026-12-23 19:30 UTC');
+  await expect(play).toBeVisible();
+  expect(tiles.size).toBe(45);
+
   empty = true;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(badge).toContainText('Stale · Refresh failed');
   await expect(canvas).toBeVisible();
 
+  await expect(page.locator('#connection')).toContainText('Offline ready', { timeout: 60000 });
+  await page.evaluate(async () => {
+    if (navigator.serviceWorker.controller) return;
+    await new Promise<void>((resolve) =>
+      navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }));
+  });
+  await context.setOffline(true);
   await page.reload();
   await expect(radio).toBeChecked();
-  await expect(badge).toContainText('NASA IMERG unavailable');
+  await expect(badge).toContainText('2026-12-23 19:30 UTC · Stale · Offline');
+  await expect(canvas).toBeVisible();
+  await expect(play).toBeHidden();
+
+  await page.clock.setFixedTime(new Date('2026-12-24T19:31:00Z'));
+  await page.reload();
+  await expect(badge).toContainText('Precipitation unavailable offline');
   await expect(canvas).toBeHidden();
   await expect(legend).toBeHidden();
   await page.getByRole('radio', { name: 'None' }).check();

@@ -4,13 +4,31 @@ export const REGION_DEGREES = 26;
 const HALF_SPAN = REGION_DEGREES / 2;
 const RADIANS = Math.PI / 180;
 
-function sourcePixel(latitude: number, longitude: number) {
+const SATELLITES = [
+  { id: 'GOES18', name: 'GOES-West', longitude: -137 },
+  { id: 'GOES19', name: 'GOES-East', longitude: -75.2 },
+] as const;
+export type GoesSatellite = (typeof SATELLITES)[number];
+
+export function selectGoesSatellite(latitude: number, longitude: number) {
+  let best: GoesSatellite | undefined;
+  let bestView = 0.5;
+  for (const satellite of SATELLITES) {
+    const view = Math.cos(latitude * RADIANS) * Math.cos((longitude - satellite.longitude) * RADIANS);
+    if (view < bestView || (best && view === bestView)) continue;
+    best = satellite;
+    bestView = view;
+  }
+  return best;
+}
+
+function sourcePixel(latitude: number, longitude: number, center: number) {
   const lat = latitude * RADIANS;
-  const lon = (longitude + 137) * RADIANS;
+  const lon = (longitude - center) * RADIANS;
   const view = Math.cos(lat) * Math.cos(lon);
   if (view <= 0.25) return;
 
-  // NOAA GOES-18 ABI fixed grid: sweep x, centered at 137 W, spanning 0.303744 radians.
+  // NOAA ABI full-disk fixed grid: sweep x, spanning 0.303744 radians.
   const equatorial = 6378137, polar = 6356752.31414, satellite = 42164160;
   const geocentric = Math.atan((polar / equatorial) ** 2 * Math.tan(lat));
   const radius = equatorial / Math.hypot(Math.cos(geocentric), equatorial / polar * Math.sin(geocentric));
@@ -27,12 +45,7 @@ function sourcePixel(latitude: number, longitude: number) {
   };
 }
 
-export function coversGoesWestRegion(latitude: number, longitude: number) {
-  // Only offer playback when the reported center is well inside the usable disk.
-  return Math.cos(latitude * RADIANS) * Math.cos((longitude + 137) * RADIANS) >= 0.5;
-}
-
-export function goesWestRegion(latitude: number, longitude: number) {
+export function goesRegion(latitude: number, longitude: number, satellite: GoesSatellite) {
   const west = longitude - HALF_SPAN;
   const north = latitude + HALF_SPAN;
   const offsets = new Int32Array(REGION_PIXELS ** 2).fill(-1);
@@ -41,7 +54,7 @@ export function goesWestRegion(latitude: number, longitude: number) {
     for (let x = 0; x < REGION_PIXELS; x++) {
       const i = y * REGION_PIXELS + x;
       const sample = sourcePixel(north - (y + 0.5) * REGION_DEGREES / REGION_PIXELS,
-        west + (x + 0.5) * REGION_DEGREES / REGION_PIXELS);
+        west + (x + 0.5) * REGION_DEGREES / REGION_PIXELS, satellite.longitude);
       if (!sample) continue;
       offsets[i] = sample.offset;
       const distance = Math.hypot((x + 0.5) / REGION_PIXELS - 0.5, (y + 0.5) / REGION_PIXELS - 0.5);
@@ -51,7 +64,7 @@ export function goesWestRegion(latitude: number, longitude: number) {
   return { west, north, offsets, opacity };
 }
 
-export function projectGoesWestFrame(source: Uint8ClampedArray, { offsets, opacity }: ReturnType<typeof goesWestRegion>) {
+export function projectGoesFrame(source: Uint8ClampedArray, { offsets, opacity }: ReturnType<typeof goesRegion>) {
   const frame = new ImageData(REGION_PIXELS, REGION_PIXELS);
   for (let i = 0; i < offsets.length; i++) {
     const offset = offsets[i];

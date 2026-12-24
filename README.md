@@ -2,7 +2,7 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled weather, NASA EONET and NOAA GOES-West for tropical cyclone reports and imagery, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
@@ -15,13 +15,15 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Night lights with adjustable brightness.
 - Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
 - Dots for 46 locations, on by default, with names where they fit and ticking local time on hover or tap.
-- Reported tropical cyclone tracks and automatic, masked NOAA infrared animation where GOES-West coverage is available.
+- Reported tropical cyclone tracks and automatic, masked infrared animation within NOAA GOES-East or GOES-West coverage.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
+- Optional satellite-estimated rain and snow with a short on-demand playback and one offline frame.
 - Right-side controls with one weather layer at a time (Storms by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
+- A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.
 
 The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward to keep the subsolar longitude centered. Hover uses a 0.125-degree IANA-zone raster derived from Timezone Boundary Builder 2026f; it may be out of date and cannot reliably identify small islands or locations near boundaries. The dotted white date line is illustrative. The framed display fills the largest 2:1 rectangle that fits without cropping or stretching, and polar regions are stretched. WebGL 2 selects a resolution profile up to 3840 x 1920 based on display pixel size, GPU limits, and measured render time. If WebGL 2 is unavailable, Canvas 2D renders at 1440 x 720. Bundled NASA seasonal and night textures are 2048 x 1024, so 4K output upscales the source imagery rather than adding native 4K surface detail.
@@ -49,7 +51,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
-The most recently reported storm within GOES-West coverage automatically loads up to seven recent [NOAA Band 13 infrared frames](https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?sat=G18&band=13&length=12) sampled 20 minutes apart. Frames play beneath the track without a location dot, refresh with the reports, and show each scan's UTC time with Pause and Stop controls. The approximate transparency mask suppresses warmer background pixels; it can omit cloud features or include unrelated clouds and is not an authoritative storm outline. Infrared colors depict cloud-top temperatures, not rainfall, winds, or forecasts. GOES-West does not cover every storm worldwide.
+The most recently reported storm within GOES coverage automatically loads up to seven recent NOAA Band 13 infrared frames sampled 20 minutes apart. GeoClock chooses the better view from [GOES-East](https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?sat=G19&band=13&length=12) or [GOES-West](https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?sat=G18&band=13&length=12). East adds Atlantic and Caribbean coverage, but the two satellites do not cover every storm worldwide. Frames play beneath the track without a location dot, refresh with the reports, and show each scan's UTC time with Pause and Stop controls. The approximate transparency mask suppresses warmer background pixels; it can omit cloud features or include unrelated clouds and is not an authoritative storm outline. Infrared colors depict cloud-top temperatures, not rainfall, winds, or forecasts.
 
 ## Weather systems
 
@@ -63,7 +65,7 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 
 Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rates over land and oceans. The map shows the latest available half-hour interval and labels its UTC observation time, typically several hours behind the live clock. The legend shows rates in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are transparent. This is not live radar, a forecast, or a warning.
 
-The layer fetches data only when selected. The last successful frame stays visible and flagged stale if a refresh fails or the tab goes offline, but frames 24 hours old or older are hidden. Weather imagery is not saved across reloads.
+The layer fetches data only when selected. **Play recent rain and snow** loads up to two earlier hourly snapshots on demand and then returns to the latest frame. Only the latest successful frame is saved for offline reloads. It is marked stale if a refresh fails or the tab goes offline, and is hidden when it reaches 24 hours old.
 
 ## Scope and roadmap
 

@@ -306,14 +306,58 @@ function connectionStatus() {
 window.addEventListener('online', () => { connectionStatus(); void draw(); });
 window.addEventListener('offline', connectionStatus);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(async (registration) => {
-    const worker = registration.installing;
-    worker?.addEventListener('statechange', () => {
-      if (worker.state === 'redundant' && !navigator.serviceWorker.controller) {
-        notify('Offline setup failed. Reconnect and reload to try again.');
-      }
+  const serviceWorker = navigator.serviceWorker;
+  const update = element('app-update');
+  const apply = element<HTMLButtonElement>('app-update-apply');
+  serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).then(async (registration) => {
+    let applying = false;
+    let checking = false;
+    let lastCheck = Date.now();
+    const showUpdate = () => {
+      update.hidden = !registration.waiting || !serviceWorker.controller;
+    };
+    const watchInstall = () => {
+      const worker = registration.installing;
+      worker?.addEventListener('statechange', () => {
+        showUpdate();
+        if (worker.state === 'redundant' && !serviceWorker.controller) {
+          notify('Offline setup failed. Reconnect and reload to try again.');
+        }
+      });
+    };
+    registration.addEventListener('updatefound', watchInstall);
+    serviceWorker.addEventListener('controllerchange', () => {
+      if (applying && serviceWorker.controller) location.reload();
+      else showUpdate();
     });
-    await navigator.serviceWorker.ready;
+    apply.onclick = () => {
+      const waiting = registration.waiting;
+      if (!waiting) { showUpdate(); return; }
+      applying = true;
+      apply.disabled = true;
+      waiting.postMessage('ACTIVATE_UPDATE');
+      setTimeout(() => {
+        if (!applying) return;
+        applying = false;
+        apply.disabled = false;
+        showUpdate();
+        notify('The update could not be applied. Reload when ready.');
+      }, 15_000);
+    };
+    async function checkForUpdate() {
+      if (checking || document.hidden || !navigator.onLine || Date.now() - lastCheck < 30 * 60_000) return;
+      lastCheck = Date.now();
+      checking = true;
+      try { await registration.update(); }
+      catch (cause) { console.warn('Could not check for a GeoClock update.', cause); }
+      finally { checking = false; }
+    }
+    setInterval(() => { void checkForUpdate(); }, 60_000);
+    document.addEventListener('visibilitychange', () => { void checkForUpdate(); });
+    window.addEventListener('online', () => { void checkForUpdate(); });
+    watchInstall();
+    showUpdate();
+    await serviceWorker.ready;
     offlineReady = true;
     connectionStatus();
   }).catch((cause) => {

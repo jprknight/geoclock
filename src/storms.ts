@@ -3,7 +3,7 @@ import { strokeWrappedMapPath } from './map-path';
 import { mapFractionAtLongitude } from './solar';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
 import { initStormSatellite } from './storm-satellite';
-import { coversGoesWestRegion } from './goes-west';
+import { selectGoesSatellite } from './goes';
 
 const REFRESH_MS = 15 * 60_000;
 const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
@@ -164,7 +164,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       const satelliteSlot = document.createElement('div');
       satelliteSlot.id = `storm-satellite-${storm.id}`;
       item.append(heading, details);
-      if (storm.track.length > 1 || coversGoesWestRegion(storm.latitude, storm.longitude)) {
+      if (storm.track.length > 1 || selectGoesSatellite(storm.latitude, storm.longitude)) {
         const show = document.createElement('button');
         show.type = 'button';
         show.textContent = 'Show on map';
@@ -192,7 +192,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     }
     const selected = storms.find(({ id }) => id === selectedStormId);
     const automatic = !satelliteStopped && !selected
-      ? storms.find(({ latitude, longitude }) => coversGoesWestRegion(latitude, longitude)) : undefined;
+      ? storms.find(({ latitude, longitude }) => selectGoesSatellite(latitude, longitude)) : undefined;
     selectStorm(selected?.id ?? automatic?.id);
     if (reportHadFocus) {
       if (active instanceof HTMLElement && satellitePlayer.contains(active) && !satellitePlayer.hidden) active.focus();

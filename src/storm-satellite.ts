@@ -1,20 +1,20 @@
 import { element } from './dom';
-import { coversGoesWestRegion, DISK_SIZE, goesWestRegion, projectGoesWestFrame, REGION_DEGREES } from './goes-west';
+import { DISK_SIZE, goesRegion, projectGoesFrame, REGION_DEGREES, selectGoesSatellite, type GoesSatellite } from './goes';
 import { mapFractionAtLongitude } from './solar';
 import type { Storm } from './storm-feed';
 
-const NOAA = 'https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/';
+const NOAA = 'https://cdn.star.nesdis.noaa.gov';
 const FRAME_INTERVAL = 20 * 60_000;
 const SCAN_INTERVAL = 10 * 60_000;
 const FRAME_COUNT = 7;
 const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 
-function frameUrl(time: number) {
+function frameUrl(time: number, { id }: GoesSatellite) {
   const date = new Date(time);
   const year = date.getUTCFullYear();
   const ordinal = Math.floor((time - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
   const hhmm = date.toISOString().slice(11, 16).replace(':', '');
-  return `${NOAA}${year}${String(ordinal).padStart(3, '0')}${hhmm}_GOES18-ABI-FD-13-678x678.jpg`;
+  return `${NOAA}/${id}/ABI/FD/13/${year}${String(ordinal).padStart(3, '0')}${hhmm}_${id}-ABI-FD-13-678x678.jpg`;
 }
 
 export function initStormSatellite(showOnMap: () => void, closeLoop: () => void) {
@@ -25,12 +25,14 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
   const controls = element('storm-satellite-controls');
   const playback = element<HTMLButtonElement>('storm-satellite-playback');
   const frameStatus = element('storm-satellite-frame-status');
+  const sourceLabel = element('storm-satellite-source');
   const timestamp = element<HTMLTimeElement>('storm-satellite-time');
   const ctx = image.getContext('2d');
   if (!ctx) throw new Error('A canvas is unavailable for cyclone satellite imagery.');
   const context = ctx;
   type Frame = { time: number; image: ImageBitmap };
   let storm: Storm | undefined;
+  let satellite: GoesSatellite | undefined;
   let frames: Frame[] = [];
   let index = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -87,17 +89,19 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
   }
 
   async function load() {
-    if (!storm || !coversGoesWestRegion(storm.latitude, storm.longitude) || request) return;
+    if (!storm || !satellite || request) return;
     const controller = new AbortController();
     request = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
-    status.textContent = 'Loading NOAA GOES-West infrared frames...';
+    const selected = satellite;
+    sourceLabel.textContent = `NOAA ${selected.name} infrared · approximate cloud mask`;
+    status.textContent = `Loading NOAA ${selected.name} infrared frames...`;
     frameStatus.textContent = frames.length ? 'Updating NOAA scans...' : 'Loading NOAA scans...';
     controls.hidden = false;
     toggle.disabled = true;
     const loaded: Frame[] = [];
     try {
-      const projection = goesWestRegion(storm.latitude, storm.longitude);
+      const projection = goesRegion(storm.latitude, storm.longitude, selected);
       const diskCanvas = document.createElement('canvas');
       diskCanvas.width = diskCanvas.height = DISK_SIZE;
       const source = diskCanvas.getContext('2d', { willReadFrequently: true });
@@ -106,7 +110,7 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
       const end = Math.floor((Date.now() - FRAME_INTERVAL) / SCAN_INTERVAL) * SCAN_INTERVAL;
       for (let offset = FRAME_COUNT - 1; offset >= 0; offset--) {
         const time = end - offset * FRAME_INTERVAL;
-        const response = await fetch(frameUrl(time), { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+        const response = await fetch(frameUrl(time, selected), { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
         if (response.status === 404) continue;
         if (!response.ok) throw new Error(`NOAA returned HTTP ${response.status}`);
         const disk = await createImageBitmap(await response.blob());
@@ -114,7 +118,7 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
           if (disk.width !== DISK_SIZE || disk.height !== DISK_SIZE) throw new Error('NOAA frame dimensions changed.');
           signal.throwIfAborted();
           source.drawImage(disk, 0, 0);
-          loaded.push({ time, image: await projectGoesWestFrame(source.getImageData(0, 0, DISK_SIZE, DISK_SIZE).data, projection) });
+          loaded.push({ time, image: await projectGoesFrame(source.getImageData(0, 0, DISK_SIZE, DISK_SIZE).data, projection) });
         } finally { disk.close(); }
       }
       signal.throwIfAborted();
@@ -172,11 +176,11 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
       drawFrame();
     },
     select(next: Storm | undefined, slot?: HTMLElement) {
-      const supported = next !== undefined && coversGoesWestRegion(next.latitude, next.longitude);
-      const wasSupported = storm !== undefined && coversGoesWestRegion(storm.latitude, storm.longitude);
-      const changed = storm?.id !== next?.id || supported !== wasSupported
+      const nextSatellite = next && selectGoesSatellite(next.latitude, next.longitude);
+      const changed = storm?.id !== next?.id || nextSatellite !== satellite
         || storm?.latitude !== next?.latitude || storm?.longitude !== next?.longitude;
       storm = next;
+      satellite = nextSatellite;
       if (changed) {
         request?.abort();
         request = undefined;
@@ -193,12 +197,12 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
         frameStatus.textContent = '';
         toggle.disabled = false;
         toggle.textContent = 'Play satellite loop';
-        toggle.hidden = !supported;
-        status.textContent = next && !supported ? 'This storm is outside the GOES-West satellite loop coverage.' : '';
+        toggle.hidden = !satellite;
+        status.textContent = next && !satellite ? 'This storm is outside the GOES-East and GOES-West satellite loop coverage.' : '';
       }
       if (slot && player.parentElement !== slot) slot.append(player);
       player.hidden = !next || !slot;
-      if (changed && supported && !document.hidden) void load();
+      if (changed && satellite && !document.hidden) void load();
     },
   };
 }

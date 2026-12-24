@@ -4,7 +4,7 @@ import { mockIss } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await mockIss(page);
-  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES{18,19}/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
 });
 
 const feed = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&category=severeStorms';
@@ -249,10 +249,46 @@ test('the satellite loop loads without a dot and wraps as the map rolls', async 
   await expect(controls).toBeHidden();
 });
 
+test('GOES-East plays automatically for a Caribbean storm and uses the eastern projection', async ({ page }) => {
+  const now = new Date('2026-12-24T01:34:00Z');
+  await page.clock.setFixedTime(now);
+  const image = await page.evaluate(() => {
+    const disk = document.createElement('canvas');
+    disk.width = disk.height = 678;
+    const ctx = disk.getContext('2d')!;
+    ctx.fillStyle = '#555';
+    ctx.fillRect(0, 0, 678, 678);
+    ctx.fillStyle = '#f52222';
+    ctx.fillRect(422, 221, 8, 8); // Antigua on the GOES-19 ABI fixed grid.
+    return disk.toDataURL('image/jpeg').split(',')[1];
+  });
+  const downloads: string[] = [];
+  await page.route('https://cdn.star.nesdis.noaa.gov/GOES{18,19}/ABI/FD/13/**', (route) => {
+    downloads.push(route.request().url());
+    return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(image, 'base64') });
+  });
+  await page.route(feed, (route) => route.fulfill({ json: { events: [{
+    ...report('2026-12-24T00:00:00Z'),
+    geometry: [{ type: 'Point', coordinates: [-61, 16], date: '2026-12-24T00:00:00Z' }],
+  }] } }));
+  await page.goto('./');
+  const layer = page.locator('#storm-satellite-image');
+  await expect(layer).toBeVisible();
+  await expect(page.locator('#storm-satellite-source')).toContainText('NOAA GOES-East');
+  await expect(page.getByRole('region', { name: 'Tropical cyclone reports' })).toBeHidden();
+  expect(downloads).toHaveLength(7);
+  expect(downloads.every((url) => url.includes('/GOES19/'))).toBe(true);
+  const pixel = await layer.evaluate((canvas: HTMLCanvasElement, point) => {
+    const ctx = canvas.getContext('2d')!;
+    return Array.from(ctx.getImageData(Math.floor(point.x * canvas.width), Math.floor(point.y * canvas.height), 1, 1).data);
+  }, { x: mapFractionAtLongitude(-61.85, solarPosition(now).longitude), y: (90 - 17.12) / 180 });
+  expect(pixel[0]).toBeGreaterThan(200);
+  expect(pixel[3]).toBe(255);
+});
+
 test('missing NOAA imagery leaves the selected storm report open', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-07-10T17:00:00Z'));
   await page.route(feed, (route) => route.fulfill({ json: { events: [report('2026-07-10T12:00:00Z')] } }));
-  await page.route('https://cdn.star.nesdis.noaa.gov/GOES18/ABI/FD/13/**', (route) => route.fulfill({ status: 404 }));
   await page.goto('./');
   await expect(page.locator('#storm-satellite-frame-status')).toContainText('NOAA scans unavailable');
   await expect(page.locator('#storm-image-details')).toBeHidden();
