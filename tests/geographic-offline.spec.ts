@@ -54,8 +54,12 @@ test('geographic snapping remains available after an offline reload', async ({ p
   await snap(page, bermudaRegion, -64.81, 32.27, 'Bermuda');
   await expect(borders).toBeHidden();
   await expectSharpCoast(bermudaCountry);
+  const dayLand = await readPixel(bermudaCountry, -64.81, 32.27);
 
   await page.clock.setFixedTime(new Date('2026-03-21T06:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(async () => (await readPixel(bermudaCountry, -64.81, 32.27))[3]).toBeLessThan(10);
+  await expect.poll(async () => (await readPixel(bermudaCountry, -64.81, 32.27))[0]).toBeLessThan(dayLand[0] / 2);
+  const nightLand = await readPixel(bermudaCountry, -64.81, 32.27);
+  expect(nightLand[0]).toBeGreaterThan(dayLand[0] / 5);
+  expect(nightLand[3]).toBe(255);
 });
