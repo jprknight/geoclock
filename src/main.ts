@@ -17,8 +17,8 @@ import { initPrecipitation } from './precipitation';
 import { initMapDetail } from './map-detail';
 
 type WeatherOverlay = 'none' | 'wind' | 'storms' | 'precipitation';
-interface Settings { lights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
-const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'storms' };
+interface Settings { lights: boolean; estimatedLights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
+const defaults: Settings = { lights: true, estimatedLights: false, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'storms' };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
@@ -27,6 +27,7 @@ const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const oceanRelief = element<HTMLInputElement>('ocean-relief');
 const lightsToggle = element<HTMLInputElement>('lights-toggle');
+const estimatedLights = element<HTMLInputElement>('estimated-lights');
 const citiesToggle = element<HTMLInputElement>('cities-toggle');
 const issToggle = element<HTMLInputElement>('iss-toggle');
 const weatherOptions = {
@@ -81,6 +82,7 @@ try {
       || !('autoHide' in stored) || typeof stored.autoHide !== 'boolean'
       || !('brightness' in stored) || typeof stored.brightness !== 'number'
       || ('cities' in stored && typeof stored.cities !== 'boolean')
+      || ('estimatedLights' in stored && typeof stored.estimatedLights !== 'boolean')
       || ('iss' in stored && typeof stored.iss !== 'boolean')
       || ('oceanRelief' in stored && typeof stored.oceanRelief !== 'boolean')
       || ('weather' in stored && typeof stored.weather !== 'boolean')
@@ -95,6 +97,7 @@ try {
     }
     settings = {
       lights: stored.lights,
+      estimatedLights: 'estimatedLights' in stored ? stored.estimatedLights === true : defaults.estimatedLights,
       cities: 'cities' in stored ? stored.cities === true : defaults.cities,
       iss: 'iss' in stored ? stored.iss === true : defaults.iss,
       autoHide: stored.autoHide,
@@ -140,7 +143,7 @@ async function draw() {
     if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
-      mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights);
+      mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights, settings.estimatedLights);
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width, target?.country?.code);
       timezones?.draw(view, canvas.width, canvas.height);
@@ -193,6 +196,7 @@ element('about-toggle').onclick = () => {
 element('about-close').onclick = () => { panel(false); element('about-toggle').focus(); };
 function updateSettingsUI() {
   lightsToggle.checked = settings.lights;
+  estimatedLights.checked = settings.estimatedLights;
   citiesToggle.checked = settings.cities;
   issToggle.checked = settings.iss;
   brightness.value = String(settings.brightness);
@@ -204,6 +208,11 @@ function updateSettingsUI() {
 
 lightsToggle.onchange = () => {
   settings.lights = lightsToggle.checked;
+  saveSettings();
+  void draw();
+};
+estimatedLights.onchange = () => {
+  settings.estimatedLights = estimatedLights.checked;
   saveSettings();
   void draw();
 };
