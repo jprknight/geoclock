@@ -34,6 +34,7 @@ test('geographic snapping remains available after an offline reload', async ({ p
   await snap(page, world, -64.78303, 32.2949, 'Bermuda region');
   await expect(borders).toBeVisible();
   await snap(page, bermudaRegion, -64.81, 32.27, 'Bermuda');
+  await expect(borders).toBeHidden();
   await expect(page.locator('#map-detail-status')).toHaveText('Bermuda Sentinel-2 basemap: 2026-03-05');
   const detail = page.locator('#map-detail-layer');
   const readPixel = (longitude: number, latitude: number) => detail.evaluate((canvas: HTMLCanvasElement, { x, y }) =>

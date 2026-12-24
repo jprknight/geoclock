@@ -173,19 +173,34 @@ for (const [name, view, longitude, latitude, territory, names] of [
     await page.clock.setFixedTime(instant);
     await page.goto('./');
     await expect(page.locator('#loading')).toBeHidden();
-    await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, longitude, latitude, name);
+    const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+    await snap(page, world, longitude, latitude, name);
     await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
     const borders = page.locator('#country-borders');
     await expect(borders).toBeVisible();
     const countryNames = page.getByRole('group', { name: 'Country names' });
     for (const label of names) await expect(countryNames.getByText(label, { exact: true })).toBeVisible();
+    if (name === 'Caribbean') {
+      await expect(countryNames.getByText('Barbados', { exact: true })).toBeVisible();
+      await expect.poll(() => borderStyles(page, view, [
+        [[-59.643, 13.15], [-59.647, 13.303]],
+        [[-63.123, 18.069], [-63.011, 18.069]],
+        [[-66.813, 18.493], [-66.189, 18.476]],
+      ])).toEqual(['none', 'solid', 'solid']);
+    }
     await snap(page, view, longitude, latitude, territory);
     await expect(borders).toBeVisible();
     await expect(countryNames).toBeHidden();
+    if (name === 'Caribbean') {
+      await page.locator('#earth').click();
+      await expect(countryNames).toBeVisible();
+      await snap(page, view, -59.56, 13.17, 'Barbados');
+      await expect(borders).toBeHidden();
+    }
   });
 }
 
-test('zooms from the Hamilton label to the Bermuda region, territory, and a parish', async ({ page }) => {
+test('keeps Bermuda borderless until parish zoom while preserving its regional name', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
@@ -199,11 +214,14 @@ test('zooms from the Hamilton label to the Bermuda region, territory, and a pari
   await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
   const borders = page.locator('#country-borders');
   await expect(borders).toBeVisible();
+  const coastline = [[[-64.8197, 32.2675], [-64.7809, 32.2875]]] as const;
+  await expect.poll(() => borderStyles(page, bermudaRegion, coastline)).toEqual(['none']);
   await expect(page.getByRole('group', { name: 'Country names' }).getByText('Bermuda', { exact: true })).toBeVisible();
   await snap(page, bermudaRegion, -64.81, 32.27, 'Bermuda');
-  await expect(borders).toBeVisible();
+  await expect(borders).toBeHidden();
   await snap(page, bermudaCountry, -64.81, 32.27, 'Warwick, Bermuda');
   await expect(borders).toBeVisible();
+  await expect.poll(() => borderStyles(page, regionView(-64.8106, 32.2721, 4096), coastline)).toEqual(['solid']);
 });
 
 test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {

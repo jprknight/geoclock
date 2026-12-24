@@ -6,6 +6,14 @@ type BorderPath = [number, number][];
 type BorderData = Partial<Record<string, BorderPath[]>>;
 interface BorderFrame { target: SnapTarget; width: number; height: number }
 
+// Natural Earth areas under 1,000 square kilometers with no land borders.
+const smallIslandCodes = new Set([
+  'ABW', 'AIA', 'ALD', 'ASM', 'ATC', 'ATG', 'BHR', 'BLM', 'BMU', 'BRB', 'COK', 'CUW',
+  'CYM', 'DMA', 'FSM', 'GGY', 'GRD', 'GUM', 'HMD', 'IMN', 'IOA', 'IOT', 'JEY', 'KIR',
+  'KNA', 'LCA', 'MDV', 'MHL', 'MLT', 'MNP', 'MSR', 'NFK', 'NIU', 'NRU', 'PCN', 'PLW',
+  'SGP', 'SHN', 'SPM', 'STP', 'SYC', 'TCA', 'TON', 'VCT', 'VGB', 'VIR', 'WLF',
+]);
+
 async function loadBorders(): Promise<BorderData> {
   const response = await fetch(`${import.meta.env.BASE_URL}geography/country-borders.json`);
   if (!response.ok) throw new Error(`State and province boundaries returned HTTP ${response.status}.`);
@@ -55,7 +63,9 @@ export function initCountryBorders(canvas: HTMLCanvasElement, notify: (message: 
     if (target.kind === 'region') {
       ctx.lineWidth = 1.5 * scale;
       ctx.setLineDash([]);
-      for (const country of target.countries) paintOutline(ctx, country, view);
+      for (const country of target.countries) {
+        if (!smallIslandCodes.has(country.code)) paintOutline(ctx, country, view);
+      }
     } else if (target.country) {
       ctx.lineWidth = 1.5 * scale;
       ctx.setLineDash([0, 5 * scale]);
@@ -68,7 +78,8 @@ export function initCountryBorders(canvas: HTMLCanvasElement, notify: (message: 
   }
 
   function draw(target: SnapTarget | undefined, width: number, height: number) {
-    if (!target || (target.kind !== 'region' && !target.country)) {
+    if (!target || (target.kind !== 'region' && !target.country)
+      || (target.kind === 'country' && smallIslandCodes.has(target.country.code))) {
       canvas.hidden = true;
       frame = undefined;
       return;
