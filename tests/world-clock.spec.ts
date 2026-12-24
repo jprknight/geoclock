@@ -222,7 +222,7 @@ test('new cities show their own civil times and local dates', async ({ page }) =
     ['Kolkata', '8:30:00 PM', 'Asia/Kolkata', 'Fri, Jan 2'],
     ['Timbuktu', '3:00:00 PM', 'Africa/Bamako', 'Fri, Jan 2'],
     ['Montréal', '10:00:00 AM', 'America/Toronto', 'Fri, Jan 2'],
-    ['Hamilton, Bermuda', '11:00:00 AM', 'Atlantic/Bermuda', 'Fri, Jan 2'],
+    ['Hamilton', '11:00:00 AM', 'Atlantic/Bermuda', 'Fri, Jan 2'],
     ['Honolulu', '5:00:00 AM', 'Pacific/Honolulu', 'Fri, Jan 2'],
     ['Easter Island', '10:00:00 AM', 'Pacific/Easter', 'Fri, Jan 2'],
     ['Oslo', '4:00:00 PM', 'Europe/Oslo', 'Fri, Jan 2'],

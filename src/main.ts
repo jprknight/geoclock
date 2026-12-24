@@ -143,7 +143,7 @@ async function draw() {
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width);
       timezones?.draw(view, canvas.width, canvas.height);
-      countryBorders.draw(target?.kind === 'country' ? target.name : undefined, view, canvas.width, canvas.height);
+      countryBorders.draw(target?.country, view, canvas.width, canvas.height);
       worldClock.setMapView(view);
       cities.setMapView(view);
       storms.draw(view, canvas.width, canvas.height);
