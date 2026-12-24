@@ -1,4 +1,4 @@
-import { regionView, type MapView } from './map-view';
+import { mapPosition, regionView, type MapView } from './map-view';
 
 type Point = [number, number];
 type Ring = Point[];
@@ -28,10 +28,13 @@ function inRing(ring: Ring, longitude: number, latitude: number): boolean {
   return inside;
 }
 
+function containsPolygon(polygon: Polygon, longitude: number, latitude: number): boolean {
+  return polygon.length > 0 && inRing(polygon[0], longitude, latitude)
+    && !polygon.slice(1).some((ring) => inRing(ring, longitude, latitude));
+}
+
 function contains(area: Area, longitude: number, latitude: number): boolean {
-  return area.polygons.some((polygon) =>
-    polygon.length > 0 && inRing(polygon[0], longitude, latitude)
-      && !polygon.slice(1).some((ring) => inRing(ring, longitude, latitude)));
+  return area.polygons.some((polygon) => containsPolygon(polygon, longitude, latitude));
 }
 
 function boundsView([west, south, east, north]: [number, number, number, number]): MapView {
@@ -74,6 +77,56 @@ function regionAt(country: Country, longitude: number, latitude: number): { name
   return { name: preferred, view: regionView(longitude, latitude, zoom) };
 }
 
+function countryView(country: Country, longitude: number, latitude: number): MapView {
+  const selected = country.polygons.find((polygon) => containsPolygon(polygon, longitude, latitude));
+  if (!selected) return areaView(country);
+  const region = regionAt(country, longitude, latitude);
+  const relativeLongitude = (lon: number) => ((lon - longitude + 540) % 360 + 360) % 360 - 180;
+  const bounds = (polygon: Polygon) => {
+    let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+    for (const [lon, lat] of polygon[0]) {
+      const x = relativeLongitude(lon);
+      west = Math.min(west, x); east = Math.max(east, x);
+      south = Math.min(south, lat); north = Math.max(north, lat);
+    }
+    return { west, east, south, north };
+  };
+  const selectedBounds = bounds(selected);
+  const polygons = country.polygons.filter((polygon) => {
+    if (polygon === selected) return true;
+    if (region && !polygon[0].some(([lon, lat]) => {
+      const { x, y } = mapPosition(region.view, lon, lat);
+      return x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    })) return false;
+    const other = bounds(polygon);
+    return other.west <= selectedBounds.east + 2 && other.east >= selectedBounds.west - 2
+      && other.south <= selectedBounds.north + 2 && other.north >= selectedBounds.south - 2;
+  });
+  const area = { ...country, polygons };
+  const view = areaView(area);
+  if (contains(area, view.longitude, view.latitude)) return view;
+
+  // Keep the frame centered on the selected landmass, even for concave coastlines.
+  let inside = 1, outside = 0;
+  const offset = relativeLongitude(view.longitude);
+  for (let i = 0; i < 32; i++) {
+    const fraction = (inside + outside) / 2;
+    const lon = longitude + offset * (1 - fraction);
+    const lat = view.latitude + (latitude - view.latitude) * fraction;
+    if (contains(area, ((lon + 540) % 360) - 180, lat)) inside = fraction;
+    else outside = fraction;
+  }
+  const centerLongitude = ((longitude + offset * (1 - inside) + 540) % 360) - 180;
+  const centerLatitude = view.latitude + (latitude - view.latitude) * inside;
+  let spanLongitude = 0, spanLatitude = 0;
+  for (const polygon of polygons) for (const [lon, lat] of polygon[0]) {
+    spanLongitude = Math.max(spanLongitude, Math.abs(((lon - centerLongitude + 540) % 360 + 360) % 360 - 180));
+    spanLatitude = Math.max(spanLatitude, Math.abs(lat - centerLatitude));
+  }
+  const zoom = Math.max(1.001, Math.min(128, 0.9 * Math.min(180 / spanLongitude, 90 / spanLatitude)));
+  return regionView(centerLongitude, centerLatitude, zoom);
+}
+
 async function load<T>(file: string): Promise<T[]> {
   const response = await fetch(`${import.meta.env.BASE_URL}geography/${file}.json`);
   if (!response.ok) throw new Error(`Boundary data could not be loaded (HTTP ${response.status}).`);
@@ -92,6 +145,6 @@ export async function snapAt(longitude: number, latitude: number, level: number)
   countriesPromise ??= load<Country>('countries').catch((error: unknown) => { countriesPromise = undefined; throw error; });
   const country = (await countriesPromise).find((area) => contains(area, longitude, latitude));
   if (!country) return undefined;
-  if (level === 1) return { name: country.name, view: areaView(country) };
+  if (level === 1) return { name: country.name, view: countryView(country, longitude, latitude) };
   return regionAt(country, longitude, latitude);
 }

@@ -140,6 +140,41 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
   await snap(page, regionView(10.4375, 51.169, 0.9 * 180 / 7.78), 11.58, 48.15, 'Bayern, Germany');
 });
 
+test('France snaps to its European land rather than the Atlantic', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  const instant = new Date('2026-03-20T12:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, 2.35, 48.86, 'Europe');
+  await snap(page, regionView(19.5, 58, 3.375), 2.35, 48.86, 'France');
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the country map');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('tooltip')).toContainText('Europe/Paris');
+  await snap(page, regionView(2.3945, 46.241, 0.9 * 180 / 9.712), 2.35, 48.86, 'Paris, France');
+});
+
+test('Portugal snaps to the mainland instead of centering between islands', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  const instant = new Date('2026-03-20T12:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -8, 39.5, 'Europe');
+  await snap(page, regionView(19.5, 58, 3.375), -8, 39.5, 'Portugal');
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the country map');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('tooltip')).toContainText('Europe/Lisbon');
+});
+
 async function gesturePoint(page: Page) {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,

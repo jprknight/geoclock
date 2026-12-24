@@ -34,6 +34,8 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and fo
   if (!bounds) throw new Error('Expected the world map');
   await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#map-detail-status')).toBeHidden();
   await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
   await expect(detail).toBeVisible();
   await expect.poll(() => requests.length).toBeGreaterThan(0);
@@ -50,7 +52,11 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and fo
   const tileRequestCount = requests.length;
   await context.setOffline(true);
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(detail).toBeHidden();
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await expect(detail).toBeVisible();
+  await expect.poll(alpha).toBeGreaterThan(245);
   await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
   await expect(detail).toBeVisible();
   await expect.poll(alpha).toBeGreaterThan(245);
@@ -60,6 +66,7 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and fo
   await page.clock.setFixedTime(new Date('2026-03-21T06:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect.poll(alpha).toBeLessThan(10);
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(detail).toBeHidden();
 });
