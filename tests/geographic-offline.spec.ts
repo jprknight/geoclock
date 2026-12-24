@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mapPosition } from '../src/map-view';
+import { mapPosition, type MapView } from '../src/map-view';
 import { solarPosition } from '../src/solar';
 import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
 
@@ -33,20 +33,29 @@ test('geographic snapping remains available after an offline reload', async ({ p
   await expect(borders).toBeHidden();
   await snap(page, world, -64.78303, 32.2949, 'Bermuda region');
   await expect(borders).toBeVisible();
+  const status = page.locator('#map-detail-status');
+  await expect(status).toHaveText('Bermuda Sentinel-2 basemap: 2026-03-05');
+  const detail = page.locator('#map-detail-layer');
+  const readPixel = (view: MapView, longitude: number, latitude: number) => detail.evaluate((canvas: HTMLCanvasElement, { x, y }) =>
+    Array.from(canvas.getContext('2d')!.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data),
+  mapPosition(view, longitude, latitude));
+  async function expectSharpCoast(view: MapView) {
+    const land = await readPixel(view, -64.81, 32.27);
+    const ocean = await readPixel(view, -64.89, 32.35);
+    expect(land[3]).toBe(255);
+    expect(ocean[3]).toBe(255);
+    expect(land[0]).toBeGreaterThan(ocean[0] + 20);
+  }
+  await expectSharpCoast(bermudaRegion);
+  const edgeAlpha = (await readPixel(bermudaRegion, -64.933, 32.32))[3];
+  expect(edgeAlpha).toBeGreaterThan(0);
+  expect(edgeAlpha).toBeLessThan(128);
+
   await snap(page, bermudaRegion, -64.81, 32.27, 'Bermuda');
   await expect(borders).toBeHidden();
-  await expect(page.locator('#map-detail-status')).toHaveText('Bermuda Sentinel-2 basemap: 2026-03-05');
-  const detail = page.locator('#map-detail-layer');
-  const readPixel = (longitude: number, latitude: number) => detail.evaluate((canvas: HTMLCanvasElement, { x, y }) =>
-    Array.from(canvas.getContext('2d')!.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data),
-  mapPosition(bermudaCountry, longitude, latitude));
-  const land = await readPixel(-64.81, 32.27);
-  const ocean = await readPixel(-64.89, 32.35);
-  expect(land[3]).toBe(255);
-  expect(ocean[3]).toBe(255);
-  expect(land[0]).toBeGreaterThan(ocean[0] + 20);
+  await expectSharpCoast(bermudaCountry);
 
   await page.clock.setFixedTime(new Date('2026-03-21T06:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(async () => (await readPixel(-64.81, 32.27))[3]).toBeLessThan(10);
+  await expect.poll(async () => (await readPixel(bermudaCountry, -64.81, 32.27))[3]).toBeLessThan(10);
 });

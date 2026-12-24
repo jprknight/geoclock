@@ -1,16 +1,16 @@
 import { element } from './dom';
+import type { SnapTarget } from './geographic-snap';
 import { solarPosition } from './solar';
 import { mapPosition, type MapView } from './map-view';
 import bermudaDetail from './bermuda-detail.json';
 
-const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8';
-const TILE_SIZE = 256;
-const MAX_ZOOM = 8;
+const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
+const TILE_SIZE = 512;
+const MIN_LEVEL = 3, MAX_LEVEL = 7;
 const MAX_TILES = 128;
+const FETCH_BATCH = 8;
 const MAX_CACHE_TILES = 192;
-const MAX_RENDER_WIDTH = 2048;
 const CACHE = 'geoclock-map-detail-v1';
-const MERCATOR_LIMIT = 85.0511287798066;
 const RAD = Math.PI / 180;
 type Tile = { x: number; y: number; image: ImageBitmap };
 type Region = { tiles: Tile[]; key: string };
@@ -21,14 +21,31 @@ function getContext(canvas: HTMLCanvasElement) {
   return context;
 }
 
-function mercatorY(latitude: number, worldSize: number) {
-  const radians = Math.asinh(Math.tan(Math.max(-MERCATOR_LIMIT, Math.min(MERCATOR_LIMIT, latitude)) * RAD));
-  return (0.5 - radians / (2 * Math.PI)) * worldSize;
+function tilePlan({ longitude, latitude, zoom }: MapView, width: number) {
+  const west = longitude - 180 / zoom, east = longitude + 180 / zoom;
+  const north = latitude + 90 / zoom, south = latitude - 90 / zoom;
+  const requested = Math.ceil(Math.log2(width * zoom / (10 * TILE_SIZE))) + MIN_LEVEL;
+  let level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested));
+  for (;;) {
+    // The 500m matrix first fills the globe exactly at level 3 (10 by 5 tiles).
+    const columns = 10 * 2 ** (level - MIN_LEVEL);
+    const span = 360 / columns;
+    const firstX = Math.floor((west + 180) / span), lastX = Math.ceil((east + 180) / span) - 1;
+    const firstY = Math.max(0, Math.floor((90 - north) / span));
+    const lastY = Math.min(columns / 2 - 1, Math.ceil((90 - south) / span) - 1);
+    const across = lastX - firstX + 1;
+    const count = across * (lastY - firstY + 1);
+    if (count <= MAX_TILES) return {
+      west, north, columns, span, level, firstX, firstY, across, count,
+      key: `${level}:${firstX}:${lastX}:${firstY}:${lastY}`,
+    };
+    level--;
+  }
 }
 
-async function loadTile(cache: Cache | undefined, level: number, x: number, y: number, signal: AbortSignal) {
-  const count = 2 ** level;
-  const url = `${SERVICE}/${level}/${y}/${((x % count) + count) % count}.jpeg`;
+async function loadTile(cache: Cache | undefined, level: number, columns: number, x: number, y: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const url = `${SERVICE}/${level}/${y}/${((x % columns) + columns) % columns}.jpeg`;
   const cached = await cache?.match(url);
   let response = cached;
   if (!response) {
@@ -45,11 +62,11 @@ async function loadTile(cache: Cache | undefined, level: number, x: number, y: n
     image.close();
     signal.throwIfAborted();
   }
-  if (cache && cacheCopy) {
-    void cache.put(url, cacheCopy).then(async () => {
-      const keys = await cache.keys();
-      await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_CACHE_TILES)).map((key) => cache.delete(key)));
-    }).catch((cause: unknown) => console.warn('NASA detail tile could not be cached.', cause));
+  if (cache && cacheCopy) await cache.put(url, cacheCopy)
+    .catch((cause: unknown) => console.warn('NASA detail tile could not be cached.', cause));
+  if (signal.aborted) {
+    image.close();
+    signal.throwIfAborted();
   }
   return { x, y, image };
 }
@@ -73,13 +90,12 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
   let view: MapView | undefined;
   let date: Date | undefined;
-  let countryCode: string | undefined;
+  let target: SnapTarget | undefined;
   let frameWidth = 0;
   let region: Region | undefined;
   let loadingKey = '';
   let failedKey = '';
   let request: AbortController | undefined;
-  let generation = 0;
   let bermuda: ImageBitmap | undefined;
   let loadingBermuda = false;
   let bermudaFailed = false;
@@ -93,162 +109,154 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   function resetTiles() {
     request?.abort();
     request = undefined;
-    generation++;
     region?.tiles.forEach(({ image }) => image.close());
     region = undefined;
     loadingKey = failedKey = '';
   }
 
-  function resize(width: number, height: number) {
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = mask.width = width;
-      canvas.height = mask.height = height;
+  function redraw() {
+    if (view && date) draw(view, frameWidth, date, target);
+  }
+
+  async function loadRegion(plan: ReturnType<typeof tilePlan>) {
+    resetTiles();
+    const { key, level, columns, count, across, firstX, firstY } = plan;
+    loadingKey = key;
+    const controller = new AbortController();
+    request = controller;
+    const tiles: Tile[] = [];
+    const store = await cache();
+    try {
+      for (let offset = 0; offset < count; offset += FETCH_BATCH) {
+        const batch = await Promise.allSettled(Array.from({ length: Math.min(FETCH_BATCH, count - offset) }, (_, i) => {
+          const index = offset + i;
+          return loadTile(store, level, columns, firstX + index % across, firstY + Math.floor(index / across), controller.signal)
+            .then((tile) => { tiles.push(tile); });
+        }));
+        const failure = batch.find((entry) => entry.status === 'rejected');
+        if (failure) throw failure.reason;
+      }
+      controller.signal.throwIfAborted();
+      region = { tiles, key };
+    } catch (cause) {
+      tiles.forEach(({ image }) => image.close());
+      if (controller.signal.aborted) return;
+      console.warn('NASA high-resolution map detail could not be loaded.', cause);
+      failedKey = key;
+    } finally {
+      if (request === controller) {
+        loadingKey = '';
+        request = undefined;
+        redraw();
+      }
+      if (store) {
+        try {
+          const keys = await store.keys();
+          await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_CACHE_TILES)).map((key) => store.delete(key)));
+        } catch (cause) {
+          console.warn('NASA detail tile cache could not be trimmed.', cause);
+        }
+      }
     }
   }
 
-  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selectedCountry?: string) {
+  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget) {
     view = viewport;
     date = renderedDate;
-    countryCode = selectedCountry;
+    target = selected;
     frameWidth = renderedWidth;
-    const active = viewport.zoom >= 4;
-    canvas.hidden = !active;
-    if (!active) {
+    if (viewport.zoom <= 1) {
+      canvas.hidden = true;
       status.hidden = true;
       resetTiles();
       return;
     }
 
-    const width = Math.min(MAX_RENDER_WIDTH, Math.max(2, Math.floor(renderedWidth / 2) * 2));
+    const width = renderedWidth;
     const height = width / 2;
-    const useBermuda = selectedCountry === bermudaDetail.countryCode;
-    if (useBermuda && !bermudaFailed) {
-      resetTiles();
-      status.hidden = false;
-      if (!bermuda) {
-        canvas.hidden = true;
-        status.textContent = 'Loading Bermuda Sentinel-2 detail\u2026';
-        if (!loadingBermuda) {
-          loadingBermuda = true;
-          void loadBermudaDetail().then((image) => { bermuda = image; }).catch((cause: unknown) => {
-            console.warn('Bermuda Sentinel-2 detail could not be loaded.', cause);
-            bermudaFailed = true;
-          }).finally(() => {
-            loadingBermuda = false;
-            if (view && date && countryCode === bermudaDetail.countryCode) draw(view, frameWidth, date, countryCode);
-          });
-        }
-        return;
+    const countryCode = selected?.kind === 'region' ? selected.detailCountryCode : selected?.country?.code;
+    const useBermuda = countryCode === bermudaDetail.countryCode;
+    const feather = useBermuda && selected?.kind === 'region';
+    if (useBermuda && !bermuda && !bermudaFailed && !loadingBermuda) {
+      loadingBermuda = true;
+      void loadBermudaDetail().then((image) => { bermuda = image; }).catch((cause: unknown) => {
+        console.warn('Bermuda Sentinel-2 detail could not be loaded.', cause);
+        bermudaFailed = true;
+      }).finally(() => {
+        loadingBermuda = false;
+        redraw();
+      });
+    }
+
+    const plan = !useBermuda || bermudaFailed || feather ? tilePlan(viewport, width) : undefined;
+    const tiles = plan && region?.key === plan.key ? region.tiles : undefined;
+    const local = useBermuda ? bermuda : undefined;
+    if (!plan) resetTiles();
+    else if (!tiles && plan.key !== loadingKey && plan.key !== failedKey) void loadRegion(plan);
+
+    const message = local ? `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`
+      : useBermuda && !bermudaFailed ? 'Loading Bermuda Sentinel-2 detail…'
+      : plan?.key === failedKey ? 'NASA detail unavailable; using the global texture.'
+      : !tiles ? 'Loading NASA high-resolution detail…'
+      : useBermuda ? 'Bermuda detail unavailable; using NASA Blue Marble.' : '';
+    status.textContent = message;
+    status.hidden = !message;
+    canvas.hidden = !local && !tiles;
+    if (canvas.hidden) return;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    ctx.clearRect(0, 0, width, height);
+    if (plan && tiles) {
+      const pixelsPerDegree = width * viewport.zoom / 360;
+      const xAt = (x: number) => Math.round((x * plan.span - 180 - plan.west) * pixelsPerDegree);
+      const yAt = (y: number) => Math.round((plan.north - 90 + y * plan.span) * pixelsPerDegree);
+      for (const { x, y, image } of tiles) {
+        const left = xAt(x), top = yAt(y);
+        ctx.drawImage(image, left, top, xAt(x + 1) - left, yAt(y + 1) - top);
       }
-      resize(width, height);
+    }
+    if (local) {
       const topLeft = mapPosition(viewport, bermudaDetail.west, bermudaDetail.north);
       const bottomRight = mapPosition(viewport, bermudaDetail.east, bermudaDetail.south);
-      ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(bermuda, topLeft.x * width, topLeft.y * height,
-        (bottomRight.x - topLeft.x) * width, (bottomRight.y - topLeft.y) * height);
-      applyDaylight(viewport, renderedDate, width, height);
-      status.textContent = `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`;
-      return;
-    }
-
-    const level = Math.min(MAX_ZOOM, Math.max(0, Math.ceil(Math.log2(width * viewport.zoom / TILE_SIZE))));
-    const count = 2 ** level;
-    const leftLongitude = viewport.longitude - 180 / viewport.zoom;
-    const rightLongitude = viewport.longitude + 180 / viewport.zoom;
-    const firstX = Math.floor((leftLongitude + 180) / 360 * count);
-    const lastX = Math.ceil((rightLongitude + 180) / 360 * count) - 1;
-    const topLatitude = viewport.latitude + 90 / viewport.zoom;
-    const bottomLatitude = viewport.latitude - 90 / viewport.zoom;
-    const worldSize = count * TILE_SIZE;
-    const firstY = Math.max(0, Math.floor(mercatorY(topLatitude, worldSize) / TILE_SIZE));
-    const lastY = Math.min(count - 1, Math.floor(mercatorY(bottomLatitude, worldSize) / TILE_SIZE));
-    const key = `${level}:${firstX}:${lastX}:${firstY}:${lastY}`;
-    if ((lastX - firstX + 1) * (lastY - firstY + 1) > MAX_TILES) {
-      resetTiles();
-      canvas.hidden = true;
-      status.textContent = 'This area exceeds the NASA detail tile limit; using the global texture.';
-      status.hidden = false;
-      return;
-    }
-
-    if (!region || region.key !== key) {
-      if (loadingKey !== key && failedKey !== key) {
-        request?.abort();
-        region?.tiles.forEach(({ image }) => image.close());
-        region = undefined;
-        loadingKey = key;
-        failedKey = '';
-        status.textContent = 'Loading NASA high-resolution detail…';
-        status.hidden = false;
-        const controller = new AbortController();
-        request = controller;
-        const thisGeneration = ++generation;
-        const loaded: Tile[] = [];
-        void cache().then((store) => Promise.all(Array.from(
-          { length: (lastX - firstX + 1) * (lastY - firstY + 1) },
-          (_, index) => {
-            const x = firstX + index % (lastX - firstX + 1);
-            const y = firstY + Math.floor(index / (lastX - firstX + 1));
-            return loadTile(store, level, x, y, controller.signal).then((tile) => {
-              loaded.push(tile);
-              return tile;
-            });
-          },
-        ))).then((tiles) => {
-          if (controller.signal.aborted || generation !== thisGeneration) {
-            tiles.forEach(({ image }) => image.close());
-            return;
-          }
-          region = { key, tiles };
-          loadingKey = '';
-          request = undefined;
-          status.hidden = true;
-          if (view && date) draw(view, frameWidth, date, countryCode);
-        }).catch((cause: unknown) => {
-          loaded.forEach(({ image }) => image.close());
-          if (controller.signal.aborted || generation !== thisGeneration) return;
-          console.warn('NASA high-resolution map detail could not be loaded.', cause);
-          loadingKey = '';
-          failedKey = key;
-          request = undefined;
-          status.textContent = useBermuda
-            ? 'Bermuda and NASA detail unavailable; using the global texture.'
-            : 'NASA detail unavailable; using the global texture.';
-          status.hidden = false;
-        });
-      }
-      canvas.hidden = true;
-      return;
-    }
-
-    resize(width, height);
-    const tileMap = new Map(region.tiles.map((tile) => [`${tile.x}:${tile.y}`, tile.image]));
-    const left = viewport.longitude - 180 / viewport.zoom;
-    const tileScreenWidth = TILE_SIZE * width * viewport.zoom / worldSize;
-    ctx.clearRect(0, 0, width, height);
-    for (let y = 0; y < height; y++) {
-      const latitude = viewport.latitude + (0.5 - (y + 0.5) / height) * 180 / viewport.zoom;
-      if (Math.abs(latitude) >= MERCATOR_LIMIT) continue;
-      const pixelY = mercatorY(latitude, worldSize);
-      const tileY = Math.floor(pixelY / TILE_SIZE);
-      const sourceY = pixelY - tileY * TILE_SIZE;
-      for (let tileX = firstX; tileX <= lastX; tileX++) {
-        const image = tileMap.get(`${tileX}:${tileY}`);
-        if (!image) continue;
-        const tileLongitude = tileX / count * 360 - 180;
-        const x = (tileLongitude - left) * width * viewport.zoom / 360;
-        ctx.drawImage(image, 0, sourceY, TILE_SIZE, 1, x, y, tileScreenWidth, 1);
+      const x = topLeft.x * width, y = topLeft.y * height;
+      const w = (bottomRight.x - topLeft.x) * width, h = (bottomRight.y - topLeft.y) * height;
+      if (feather) {
+        const cropWidth = Math.ceil(w), cropHeight = Math.ceil(h);
+        mask.width = cropWidth;
+        mask.height = cropHeight;
+        maskContext.drawImage(local, 0, 0, cropWidth, cropHeight);
+        maskContext.globalCompositeOperation = 'destination-in';
+        // Fade through the ocean margins without softening the islands.
+        for (const gradient of [maskContext.createLinearGradient(0, 0, cropWidth, 0),
+          maskContext.createLinearGradient(0, 0, 0, cropHeight)]) {
+          gradient.addColorStop(0, '#0000');
+          gradient.addColorStop(0.1, '#000');
+          gradient.addColorStop(0.9, '#000');
+          gradient.addColorStop(1, '#0000');
+          maskContext.fillStyle = gradient;
+          maskContext.fillRect(0, 0, cropWidth, cropHeight);
+        }
+        maskContext.globalCompositeOperation = 'source-over';
+        ctx.drawImage(mask, x, y, w, h);
+      } else {
+        ctx.drawImage(local, x, y, w, h);
       }
     }
-
-    applyDaylight(viewport, renderedDate, width, height);
-    status.hidden = !useBermuda;
-    if (useBermuda) status.textContent = 'Bermuda detail unavailable; using NASA Blue Marble.';
+    applyDaylight(viewport, renderedDate);
   }
 
-  function applyDaylight(viewport: MapView, renderedDate: Date, width: number, height: number) {
+  function applyDaylight(viewport: MapView, renderedDate: Date) {
+    // The soft terminator does not need the same resolution as the imagery.
+    const width = Math.min(1024, canvas.width), height = width / 2;
+    if (mask.width !== width || mask.height !== height) {
+      mask.width = width;
+      mask.height = height;
+    }
     const sun = solarPosition(renderedDate);
     const declination = sun.latitude * RAD;
+    const sinDec = Math.sin(declination), cosDec = Math.cos(declination);
     const center = viewport.longitude * RAD;
     const longitudes = Float64Array.from({ length: width }, (_, x) =>
       Math.cos((center + (x + 0.5 - width / 2) / width * (2 * Math.PI / viewport.zoom) - sun.longitude * RAD)));
@@ -257,7 +265,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       const latitude = (viewport.latitude + (0.5 - (y + 0.5) / height) * 180 / viewport.zoom) * RAD;
       const sinLat = Math.sin(latitude), cosLat = Math.cos(latitude);
       for (let x = 0; x < width; x++) {
-        const sine = sinLat * Math.sin(declination) + cosLat * Math.cos(declination) * longitudes[x];
+        const sine = sinLat * sinDec + cosLat * cosDec * longitudes[x];
         const light = Math.max(0, Math.min(1, (sine + 0.105) / 0.157));
         const daylight = light * light * (3 - 2 * light);
         const index = (y * width + x) * 4;
@@ -267,14 +275,14 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
     maskContext.putImageData(data, 0, 0);
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0);
+    ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'source-over';
   }
 
   window.addEventListener('online', () => {
     failedKey = '';
     bermudaFailed = false;
-    if (view && date && frameWidth) draw(view, frameWidth, date, countryCode);
+    redraw();
   });
   return { draw };
 }

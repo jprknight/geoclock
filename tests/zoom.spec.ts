@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
+import { blueMarbleTiles } from './fixtures';
 import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
@@ -21,7 +22,7 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
       lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     })));
-    await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+    await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
     const png = await page.evaluate(() => {
       const tile = document.createElement('canvas');
       tile.width = 64;
@@ -95,7 +96,7 @@ test('snaps to country and subdivision views with solid outlines and dotted inte
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T18:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -139,7 +140,7 @@ test('country outlines cross the antimeridian without a false border along it', 
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   await page.route('**/geography/countries.json', (route) => route.fulfill({ json: [{
     code: 'FIX', name: 'Dateline Islands', continent: 'Oceania', polygons: [
       [[[176, -20], [180, -20], [180, -14], [176, -14], [176, -20]]],
@@ -168,7 +169,7 @@ for (const [name, view, longitude, latitude, territory, names] of [
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
       lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     })));
-    await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+    await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
     const instant = new Date('2026-03-20T18:00:00Z');
     await page.clock.setFixedTime(instant);
     await page.goto('./');
@@ -204,7 +205,7 @@ test('keeps Bermuda borderless until parish zoom while preserving its regional n
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
@@ -244,7 +245,7 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -262,7 +263,7 @@ test('France snaps to its European land rather than the Atlantic', async ({ page
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
@@ -280,7 +281,7 @@ test('Portugal snaps to the mainland instead of centering between islands', asyn
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
-  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
   await page.clock.setFixedTime(instant);
   await page.goto('./');
