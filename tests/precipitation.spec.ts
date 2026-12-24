@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+import { mapFractionAtLongitude, solarPosition } from '../src/solar';
+import { mockIss } from './fixtures';
+
+const NOW = new Date('2026-12-24T01:30:00Z');
+const FRAME = '2026-12-23T19:30:00Z';
+const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
+const LAYER = 'IMERG_Precipitation_Rate_30min/default';
+
+test('precipitation is opt-in and renders one timestamped global frame with transparent gaps', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await mockIss(page);
+  await page.route('https://eonet.gsfc.nasa.gov/**', (route) => route.fulfill({ json: { events: [] } }));
+  const png = await page.evaluate(() => {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 512;
+    const context = tile.getContext('2d')!;
+    context.fillStyle = '#e70000';
+    context.fillRect(160, 105, 50, 50);
+    context.fillRect(220, 220, 292, 292);
+    const marks = tile.toDataURL().split(',')[1];
+    context.clearRect(0, 0, 512, 512);
+    return [marks, tile.toDataURL().split(',')[1]];
+  });
+  const tiles = new Set<string>();
+  let domains = 0;
+  let empty = false;
+  await page.route(`${GIBS}/**`, async (route) => {
+    const path = route.request().url().slice(GIBS.length);
+    if (path.endsWith('.xml')) {
+      domains++;
+      return route.fulfill({ contentType: 'application/xml', body: `<Domains><DimensionDomain>
+        <Domain>${empty ? '' : `2026-12-23/${FRAME}/PT30M`}</Domain>
+        </DimensionDomain></Domains>` });
+    }
+    tiles.add(path);
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from(path.endsWith('/2/4.png') ? png[0] : png[1], 'base64') });
+  });
+
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const radio = page.getByRole('radio', { name: 'Precipitation' });
+  const canvas = page.locator('#precipitation-layer');
+  const badge = page.locator('#precipitation-observation');
+  const legend = page.locator('#precipitation-legend');
+  await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
+  await expect(badge).toBeHidden();
+  expect(domains).toBe(0);
+
+  await radio.check();
+  await expect(badge).toContainText('2026-12-23 19:30 UTC');
+  await expect(legend).toBeVisible();
+  await expect(canvas).toBeVisible();
+  expect([...tiles].sort()).toEqual(Array.from({ length: 15 }, (_, i) =>
+    `/${LAYER}/${FRAME}/2km/2/${Math.floor(i / 5)}/${i % 5}.png`).sort());
+
+  const center = solarPosition(NOW).longitude;
+  const points = [[172, -89], [160, -89], [179, -89], [-179, -89]].map(([lon, lat]) =>
+    [mapFractionAtLongitude(lon, center), (90 - lat) / 180]);
+  await expect.poll(() => canvas.evaluate((layer: HTMLCanvasElement, fractions) => {
+    const ctx = layer.getContext('2d')!;
+    return fractions.map(([x, y]) =>
+      ctx.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data[3]);
+  }, points)).toEqual([255, 0, 0, 0]);
+
+  empty = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(badge).toContainText('Stale · Refresh failed');
+  await expect(canvas).toBeVisible();
+
+  await page.reload();
+  await expect(radio).toBeChecked();
+  await expect(badge).toContainText('NASA IMERG unavailable');
+  await expect(canvas).toBeHidden();
+  await expect(legend).toBeHidden();
+  await page.getByRole('radio', { name: 'None' }).check();
+  await expect(badge).toBeHidden();
+});

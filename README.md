@@ -59,6 +59,12 @@ The browser fetches mean sea-level pressure, 10 m wind components, and surface h
 
 The badge shows the model's UTC analysis time. GFS cycles are six hours apart and take time to publish. These are modeled winds on a one-degree grid, not observations or gusts; small-scale and peak winds can be missed. GeoClock checks for newer analyses every 15 minutes while enabled and visible, and keeps one processed analysis for offline use. Analyses at least 12 hours old, offline data, and failed refreshes are marked stale. A previous cached pressure-only analysis cannot supply wind colors; the first wind analysis requires a connection.
 
+## Precipitation
+
+Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rates over land and oceans. The map shows the latest available half-hour interval and labels its UTC observation time, typically several hours behind the live clock. The legend shows rates in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are transparent. This is not live radar, a forecast, or a warning.
+
+The layer fetches data only when selected. The last successful frame stays visible and flagged stale if a refresh fails or the tab goes offline, but frames 24 hours old or older are hidden. Weather imagery is not saved across reloads.
+
 ## Scope and roadmap
 
 The priority is an uncluttered Earth display with clear data provenance and offline continuity. The Storms control is limited to reported tropical cyclones; the experimental Weather systems layer shows selected modeled lows instead. See the [project knowledge base](docs/knowledge.md) for decisions, deployment lessons, and remaining improvements.

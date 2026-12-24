@@ -8,8 +8,9 @@ import { initWorldClock } from './world-clock';
 import { loadTimezones } from './timezones';
 import { initIssLayer } from './iss';
 import { initWeatherSystems } from './weather-systems';
+import { initPrecipitation } from './precipitation';
 
-type WeatherOverlay = 'none' | 'wind' | 'storms';
+type WeatherOverlay = 'none' | 'wind' | 'storms' | 'precipitation';
 interface Settings { lights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
 const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'storms' };
 const error = element('error');
@@ -25,6 +26,7 @@ const weatherOptions = {
   none: element<HTMLInputElement>('weather-none'),
   wind: element<HTMLInputElement>('weather-toggle'),
   storms: element<HTMLInputElement>('storms-toggle'),
+  precipitation: element<HTMLInputElement>('precipitation-toggle'),
 };
 const about = element('about');
 const stormPanel = element('storm-panel');
@@ -79,7 +81,7 @@ try {
     const savedOverlay = 'weatherOverlay' in stored ? stored.weatherOverlay
       : 'weather' in stored && stored.weather ? 'wind' : defaults.weatherOverlay;
     const weatherOverlay = savedOverlay === 'clouds' ? 'none' : savedOverlay;
-    if (weatherOverlay !== 'none' && weatherOverlay !== 'wind' && weatherOverlay !== 'storms') {
+    if (weatherOverlay !== 'none' && weatherOverlay !== 'wind' && weatherOverlay !== 'storms' && weatherOverlay !== 'precipitation') {
       throw new Error('Invalid saved weather overlay');
     }
     settings = {
@@ -128,6 +130,7 @@ async function draw() {
       renderedDate = date;
       const centerLongitude = solarPosition(date).longitude;
       weatherSystems.draw(centerLongitude, canvas.width);
+      precipitation.draw(centerLongitude, canvas.width);
       timezones?.draw(centerLongitude, canvas.width, canvas.height);
       worldClock.setCenterLongitude(centerLongitude);
       cities.updateCenterLongitude(centerLongitude);
@@ -164,6 +167,7 @@ function panel(open: boolean) {
 const storms = initStormLayer(() => panel(false), wake);
 const iss = initIssLayer(notify);
 const weatherSystems = initWeatherSystems();
+const precipitation = initPrecipitation();
 element('about-toggle').onclick = () => {
   const opening = about.hidden;
   if (opening) storms.closePanel(false);
@@ -194,9 +198,10 @@ oceanRelief.onchange = () => {
 function enableWeather(overlay: WeatherOverlay, enabled: boolean) {
   if (overlay === 'wind') weatherSystems.setEnabled(enabled);
   if (overlay === 'storms') storms.setEnabled(enabled);
+  if (overlay === 'precipitation') precipitation.setEnabled(enabled);
 }
 
-for (const overlay of ['none', 'wind', 'storms'] as const) {
+for (const overlay of ['none', 'wind', 'storms', 'precipitation'] as const) {
   const radio = weatherOptions[overlay];
   radio.onchange = () => {
     if (!radio.checked || settings.weatherOverlay === overlay) return;

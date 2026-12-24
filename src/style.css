@@ -25,16 +25,19 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 }
 #map-stage { position: relative; isolation: isolate; container-type: inline-size; width: 100%; aspect-ratio: 2; overflow: hidden; background: #070b15; }
 #earth { display: block; width: 100%; height: 100%; cursor: crosshair; }
-#weather-layer, #storm-satellite-image { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#weather-layer, #precipitation-layer, #storm-satellite-image { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #weather-info { position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; justify-items: start; gap: 3px; max-width: min(340px, calc(50% - 12px)); pointer-events: none; }
-#weather-observation { margin: 0; padding: 4px 7px; border-radius: 4px; background: #080e18c9; color: #c9f3ff; font-size: 11px; line-height: 1.4; }
+#weather-observation, #precipitation-observation { margin: 0; padding: 4px 7px; border-radius: 4px; background: #080e18c9; color: #c9f3ff; font-size: 11px; line-height: 1.4; }
 #weather-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin: 0; padding: 3px 6px; border-radius: 4px; background: #080e18d9; color: #e9ebed; font-size: 10px; line-height: 1.3; }
 #weather-legend span:not(:first-child)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 3px; background: var(--wind-color); }
 .wind-green { --wind-color: #36c274; }
 .wind-yellow { --wind-color: #ffd736; }
 .wind-orange { --wind-color: #ff8528; }
 .wind-red { --wind-color: #f23634; }
-#weather-observation[data-stale="true"] { color: #e8bc78; }
+:is(#weather-observation, #precipitation-observation)[data-stale="true"] { color: #e8bc78; }
+#precipitation-legend { display: grid; grid-template-columns: repeat(7, auto); align-items: center; gap: 2px 3px; padding: 3px 5px; background: #080e18d9; border-radius: 4px; font-size: 10px; }
+#precipitation-legend i { width: 7px; height: 7px; background: var(--rain); }
+#precipitation-legend span:last-child { grid-column: 1 / -1; }
 #date-line { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #iss-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #storm-track { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
