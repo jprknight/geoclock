@@ -3,6 +3,7 @@ import type { SnapTarget } from './geographic-snap';
 import { solarPosition } from './solar';
 import { mapPosition, type MapView } from './map-view';
 import bermudaDetail from './bermuda-detail.json';
+import { initEstimatedNight } from './estimated-night';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
 const NIGHT_SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m';
@@ -108,12 +109,14 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   let frameWidth = 0;
   let brightness = 0.1;
   let lights = true;
+  let estimatedLights = false;
   let bermuda: ImageBitmap | undefined;
   let loadingBermuda = false;
   let bermudaFailed = false;
   let globalLights: ImageBitmap | undefined;
   let loadingGlobalLights = false;
   let globalLightsFailed = false;
+  const estimated = initEstimatedNight(redraw);
   const cache = (source: TileSource) => source.cache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
     : caches.open(source.cacheName).catch((cause: unknown) => {
       console.warn('NASA imagery cannot use the browser tile cache.', cause);
@@ -129,7 +132,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   }
 
   function redraw() {
-    if (view && date) draw(view, frameWidth, date, target, brightness, lights);
+    if (view && date) draw(view, frameWidth, date, target, brightness, lights, estimatedLights);
   }
 
   async function loadRegion(source: TileSource, plan: ReturnType<typeof tilePlan>) {
@@ -174,18 +177,20 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
   }
 
-  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget, nightBrightness = 0.1, showLights = true) {
+  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget, nightBrightness = 0.1, showLights = true, showEstimates = false) {
     view = viewport;
     date = renderedDate;
     target = selected;
     frameWidth = renderedWidth;
     brightness = nightBrightness;
     lights = showLights;
+    estimatedLights = showEstimates;
     if (viewport.zoom <= 1) {
       canvas.hidden = true;
       status.hidden = true;
       resetTiles(surface);
       resetTiles(night);
+      estimated.stop();
       return;
     }
 
@@ -221,6 +226,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     canvas.hidden = !local && !tiles;
     if (canvas.hidden) {
       resetTiles(night);
+      estimated.stop();
       return;
     }
     if (canvas.width !== width || canvas.height !== height) {
@@ -258,7 +264,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
         ctx.drawImage(local, x, y, w, h);
       }
     }
-    applyNight(viewport, renderedDate, nightBrightness, showLights);
+    applyNight(viewport, renderedDate, nightBrightness, showLights, showEstimates);
   }
 
   function drawTiles(destination: CanvasRenderingContext2D, plan: ReturnType<typeof tilePlan>, tiles: Tile[], viewport: MapView, width: number) {
@@ -271,7 +277,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
   }
 
-  function applyNight(viewport: MapView, renderedDate: Date, nightBrightness: number, showLights: boolean) {
+  function applyNight(viewport: MapView, renderedDate: Date, nightBrightness: number, showLights: boolean, showEstimates: boolean) {
     // The soft terminator does not need the same resolution as the imagery.
     const surfaceBrightness = Math.sqrt(nightBrightness);
     const width = Math.min(1024, canvas.width), height = width / 2;
@@ -306,6 +312,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
     if (!showLights || !hasNight) {
       resetTiles(night);
+      estimated.stop();
       return;
     }
     if (!globalLights && !loadingGlobalLights && !globalLightsFailed) {
@@ -330,7 +337,10 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       status.textContent = `${status.hidden ? '' : `${status.textContent} · `}Detailed night lights unavailable; ${globalLightsFailed ? 'global lights are also unavailable.' : 'using global lights.'}`;
       status.hidden = false;
     }
-    if (!tiles && !globalLights) return;
+    if (!tiles && !globalLights && !showEstimates) {
+      estimated.stop();
+      return;
+    }
     if (lightsCanvas.width !== canvas.width || lightsCanvas.height !== canvas.height) {
       lightsCanvas.width = canvas.width;
       lightsCanvas.height = canvas.height;
@@ -347,6 +357,17 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
         lightsContext.drawImage(globalLights, (world * 360 - 180 - west) * pixelsPerDegree,
           (north - 90) * pixelsPerDegree, 360 * pixelsPerDegree, 180 * pixelsPerDegree);
       }
+    }
+    if (showEstimates) {
+      const state = estimated.draw(lightsContext, viewport, canvas.width);
+      const message = state === 'ready' ? 'Estimated night lights: MindEarth 2025; NASA 2016 where available in gaps.'
+        : state === 'loading' ? 'Loading estimated night lights; using available fallback.'
+        : state === 'outside' ? 'Estimated night lights unavailable here; using available fallback.'
+        : 'Estimated night lights unavailable; using available fallback.';
+      status.textContent = `${status.hidden ? '' : `${status.textContent} · `}${message}`;
+      status.hidden = false;
+    } else {
+      estimated.stop();
     }
     for (let i = 3; i < data.data.length; i += 4) {
       data.data[i] = Math.round(data.data[i] / (1 - surfaceBrightness) * 0.9);
