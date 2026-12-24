@@ -6,12 +6,16 @@ const square = (west: number, south: number, east: number, north: number) =>
   [[[[west, south], [east, south], [east, north], [west, north], [west, south]]]];
 vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(
   url.endsWith('subdivisions.json')
-    ? [{ name: 'Florida', country: 'United States of America', polygons: square(-87, 24, -80, 31) }]
+    ? [{ name: 'Florida', country: 'United States of America', countryCode: 'USA', polygons: square(-87, 24, -80, 31) }]
     : [
-      { name: 'United States of America', continent: 'North America', polygons: square(-125, 24, -67, 49) },
+      { code: 'USA', name: 'United States of America', continent: 'North America', polygons: square(-125, 24, -67, 49) },
+      { code: 'MEX', name: 'Mexico', continent: 'North America', subregion: 'Central America', polygons: square(-102, 16, -90, 23) },
+      { code: 'CRI', name: 'Costa Rica', continent: 'North America', subregion: 'Central America', polygons: square(-86, 8, -83, 11) },
+      { code: 'PRI', name: 'Puerto Rico', continent: 'North America', subregion: 'Caribbean', polygons: square(-67, 17, -65, 19) },
+      { code: 'BMU', name: 'Bermuda', continent: 'North America', polygons: square(-64.89, 32.25, -64.65, 32.39) },
       {
         name: 'France', continent: 'Europe',
-        polygons: [...square(-5, 42, 8, 51), ...square(8.5, 41, 10, 43), ...square(-55, 2, -52, 6)],
+        polygons: [...square(-5, 42, 8, 51), ...square(8.5, 41, 10, 43), ...square(-55, 2, -52, 6), ...square(-62, 15, -61, 16)],
       },
       {
         name: 'Portugal', continent: 'Europe',
@@ -49,6 +53,37 @@ test('frames the selected region, country, and subdivision progressively', async
 
 test('does not invent a boundary for the ocean', async () => {
   expect(await snapAt(-140, 0, 0)).toBeUndefined();
+});
+
+test('routes Central America and Caribbean land without changing neighboring regions', async () => {
+  for (const [longitude, latitude, name] of [
+    [-84, 10, 'Central America'],
+    [-66, 18, 'Caribbean'],
+    [-61.5, 15.5, 'Caribbean'],
+    [-94, 19, 'North America'],
+    [-81, 26, 'North America'],
+    [-53, 4, 'South America'],
+    [2, 48, 'Europe'],
+  ] as const) {
+    const target = await snapAt(longitude, latitude, 0);
+    expect(target?.name).toBe(name);
+    const { x, y } = mapPosition(target!.view, longitude, latitude);
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(1);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(1);
+  }
+});
+
+test('nearby water can select Bermuda at wide scales but cannot select a parish', async () => {
+  const point = [-64.5, 32.2] as const;
+  const overview = await snapAt(...point, 0);
+  const territory = await snapAt(...point, 1);
+  expect(overview).toMatchObject({ kind: 'region', name: 'Bermuda region' });
+  expect(territory).toMatchObject({ kind: 'country', name: 'Bermuda' });
+  expect(territory!.view.zoom).toBeGreaterThan(overview!.view.zoom);
+  expect(await snapAt(...point, 2)).toBeUndefined();
+  expect(await snapAt(-63.8, 32.31, 0)).toBeUndefined();
 });
 
 test('country framing includes nearby islands without centering on distant territories', async () => {

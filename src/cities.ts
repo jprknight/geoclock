@@ -142,5 +142,9 @@ export function initCityLayer(
       if (enabled) layoutLabels();
     },
     setMapView: reposition,
+    cityAt(target: Element | null) {
+      const button = target?.closest('.city-marker');
+      return button ? markers.find(({ marker }) => marker === button)?.city : undefined;
+    },
   };
 }
