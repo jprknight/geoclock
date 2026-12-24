@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { mapPosition, regionView } from '../src/map-view';
 import { solarPosition } from '../src/solar';
-import { blueMarbleTiles } from './fixtures';
+import { blueMarbleTiles, nightLightTiles } from './fixtures';
 import { northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
-test('high-resolution NASA detail loads only when zoomed, caches offline, and follows daylight', async ({ page, context }) => {
+test('high-resolution NASA detail loads only when zoomed, caches offline, and dims at night', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
@@ -69,11 +69,104 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and fo
 
   await page.clock.setFixedTime(new Date('2026-03-21T06:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(alpha).toBeLessThan(10);
+  await expect.poll(async () => detail.evaluate((canvas: HTMLCanvasElement) =>
+    Array.from(canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data)))
+    .toEqual([0, 81, 0, 255]);
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.keyboard.press('Escape');
   await expect(detail).toBeHidden();
+});
+
+test('zoomed night lights use detailed tiles, honor settings, and reuse cached tiles offline', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: true, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  const images = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    return ['#00ff00', '#ff0000'].map((color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 512, 512);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+  });
+  await page.route(blueMarbleTiles, (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(images[0], 'base64') }));
+  const requests: string[] = [];
+  await page.route(nightLightTiles, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from(images[1], 'base64') });
+  });
+  const noon = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(noon);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(noon).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  const requestsBeforeFlorida = requests.length;
+  await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+  const detail = page.locator('#map-detail-layer');
+  const sample = () => detail.evaluate((canvas: HTMLCanvasElement) =>
+    Array.from(canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data));
+  await expect.poll(sample).toEqual([0, 255, 0, 255]);
+  expect(requests).toHaveLength(requestsBeforeFlorida);
+
+  await page.clock.setFixedTime(new Date('2026-03-21T06:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(async () => (await sample())[0], { timeout: 30000 }).toBeGreaterThan(220);
+  expect((await sample())[1]).toBe(81);
+  const count = requests.length;
+  expect(count).toBeGreaterThan(0);
+
+  await page.locator('#lights-toggle').uncheck();
+  await expect.poll(sample).toEqual([0, 81, 0, 255]);
+  await page.locator('#about-toggle').click();
+  await page.locator('#brightness').fill('0.3');
+  await expect.poll(sample).toEqual([0, 140, 0, 255]);
+  await page.locator('#about-close').click();
+
+  await context.setOffline(true);
+  await page.locator('#lights-toggle').check();
+  await expect.poll(async () => (await sample())[0]).toBeGreaterThan(220);
+  expect((await sample())[1]).toBe(140);
+  expect(requests).toHaveLength(count);
+  await page.clock.setFixedTime(noon);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(sample).toEqual([0, 255, 0, 255]);
+  expect(requests).toHaveLength(count);
+});
+
+test('unavailable detailed night lights fall back to bundled global lights', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: true, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  const images = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    return ['#00ff00', '#ff0000'].map((color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 512, 512);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+  });
+  await page.route(blueMarbleTiles, (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(images[0], 'base64') }));
+  await page.route('**/textures/night.jpg', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(images[1], 'base64') }));
+  await page.route(nightLightTiles, (route) => route.fulfill({ status: 503 }));
+  const instant = new Date('2026-03-21T06:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+  await expect(page.locator('#map-detail-status')).toContainText('Detailed night lights unavailable; using global lights.');
+  await expect.poll(() => page.locator('#map-detail-layer').evaluate((canvas: HTMLCanvasElement) =>
+    canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[0])).toBeGreaterThan(220);
 });
 
 test('native regional tiles stay aligned across the antimeridian and reach the South Pole', async ({ page }) => {

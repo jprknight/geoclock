@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 export const blueMarbleTiles = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/**';
+export const nightLightTiles = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m/**';
 
 export const issFeed = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
 export const issElements = `ISS (ZARYA)

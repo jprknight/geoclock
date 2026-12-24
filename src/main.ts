@@ -140,7 +140,7 @@ async function draw() {
     if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
-      mapDetail.draw(view, canvas.width, date, target);
+      mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights);
       weatherSystems.draw(view, canvas.width);
       precipitation.draw(view, canvas.width, target?.country?.code);
       timezones?.draw(view, canvas.width, canvas.height);

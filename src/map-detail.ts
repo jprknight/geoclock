@@ -5,15 +5,25 @@ import { mapPosition, type MapView } from './map-view';
 import bermudaDetail from './bermuda-detail.json';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
+const NIGHT_SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m';
 const TILE_SIZE = 512;
 const MIN_LEVEL = 3, MAX_LEVEL = 7;
 const MAX_TILES = 128;
 const FETCH_BATCH = 8;
 const MAX_CACHE_TILES = 192;
-const CACHE = 'geoclock-map-detail-v1';
 const RAD = Math.PI / 180;
 type Tile = { x: number; y: number; image: ImageBitmap };
 type Region = { tiles: Tile[]; key: string };
+type TileSource = {
+  service: string;
+  extension: string;
+  cacheName: string;
+  cache?: Promise<Cache | undefined>;
+  region?: Region;
+  loadingKey: string;
+  failedKey: string;
+  request?: AbortController;
+};
 
 function getContext(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('2d');
@@ -43,14 +53,14 @@ function tilePlan({ longitude, latitude, zoom }: MapView, width: number) {
   }
 }
 
-async function loadTile(cache: Cache | undefined, level: number, columns: number, x: number, y: number, signal: AbortSignal) {
+async function loadTile(source: TileSource, cache: Cache | undefined, level: number, columns: number, x: number, y: number, signal: AbortSignal) {
   signal.throwIfAborted();
-  const url = `${SERVICE}/${level}/${y}/${((x % columns) + columns) % columns}.jpeg`;
+  const url = `${source.service}/${level}/${y}/${((x % columns) + columns) % columns}.${source.extension}`;
   const cached = await cache?.match(url);
   let response = cached;
   if (!response) {
     response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-    if (!response.ok) throw new Error(`NASA detail tile returned HTTP ${response.status}.`);
+    if (!response.ok) throw new Error(`NASA tile returned HTTP ${response.status}.`);
   }
   const cacheCopy = cached ? undefined : response.clone();
   const image = await createImageBitmap(await response.blob());
@@ -85,68 +95,72 @@ async function loadBermudaDetail() {
 export function initMapDetail(canvas: HTMLCanvasElement) {
   const status = element('map-detail-status');
   const mask = document.createElement('canvas');
+  const lightsCanvas = document.createElement('canvas');
   const ctx = getContext(canvas);
   const maskContext = getContext(mask);
+  const lightsContext = getContext(lightsCanvas);
+  const surface: TileSource = { service: SERVICE, extension: 'jpeg', cacheName: 'geoclock-map-detail-v1', loadingKey: '', failedKey: '' };
+  const night: TileSource = { service: NIGHT_SERVICE, extension: 'png', cacheName: 'geoclock-night-detail-v1', loadingKey: '', failedKey: '' };
 
   let view: MapView | undefined;
   let date: Date | undefined;
   let target: SnapTarget | undefined;
   let frameWidth = 0;
-  let region: Region | undefined;
-  let loadingKey = '';
-  let failedKey = '';
-  let request: AbortController | undefined;
+  let brightness = 0.1;
+  let lights = true;
   let bermuda: ImageBitmap | undefined;
   let loadingBermuda = false;
   let bermudaFailed = false;
-  let tileCache: Promise<Cache | undefined> | undefined;
-  const cache = () => tileCache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
-    : caches.open(CACHE).catch((cause: unknown) => {
-      console.warn('NASA map detail cannot use the browser tile cache.', cause);
+  let globalLights: ImageBitmap | undefined;
+  let loadingGlobalLights = false;
+  let globalLightsFailed = false;
+  const cache = (source: TileSource) => source.cache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
+    : caches.open(source.cacheName).catch((cause: unknown) => {
+      console.warn('NASA imagery cannot use the browser tile cache.', cause);
       return undefined;
     });
 
-  function resetTiles() {
-    request?.abort();
-    request = undefined;
-    region?.tiles.forEach(({ image }) => image.close());
-    region = undefined;
-    loadingKey = failedKey = '';
+  function resetTiles(source: TileSource) {
+    source.request?.abort();
+    source.request = undefined;
+    source.region?.tiles.forEach(({ image }) => image.close());
+    source.region = undefined;
+    source.loadingKey = source.failedKey = '';
   }
 
   function redraw() {
-    if (view && date) draw(view, frameWidth, date, target);
+    if (view && date) draw(view, frameWidth, date, target, brightness, lights);
   }
 
-  async function loadRegion(plan: ReturnType<typeof tilePlan>) {
-    resetTiles();
+  async function loadRegion(source: TileSource, plan: ReturnType<typeof tilePlan>) {
+    resetTiles(source);
     const { key, level, columns, count, across, firstX, firstY } = plan;
-    loadingKey = key;
+    source.loadingKey = key;
     const controller = new AbortController();
-    request = controller;
+    source.request = controller;
     const tiles: Tile[] = [];
-    const store = await cache();
+    const store = await cache(source);
     try {
       for (let offset = 0; offset < count; offset += FETCH_BATCH) {
         const batch = await Promise.allSettled(Array.from({ length: Math.min(FETCH_BATCH, count - offset) }, (_, i) => {
           const index = offset + i;
-          return loadTile(store, level, columns, firstX + index % across, firstY + Math.floor(index / across), controller.signal)
+          return loadTile(source, store, level, columns, firstX + index % across, firstY + Math.floor(index / across), controller.signal)
             .then((tile) => { tiles.push(tile); });
         }));
         const failure = batch.find((entry) => entry.status === 'rejected');
         if (failure) throw failure.reason;
       }
       controller.signal.throwIfAborted();
-      region = { tiles, key };
+      source.region = { tiles, key };
     } catch (cause) {
       tiles.forEach(({ image }) => image.close());
       if (controller.signal.aborted) return;
-      console.warn('NASA high-resolution map detail could not be loaded.', cause);
-      failedKey = key;
+      console.warn(`NASA ${source === night ? 'night lights' : 'map detail'} could not be loaded.`, cause);
+      source.failedKey = key;
     } finally {
-      if (request === controller) {
-        loadingKey = '';
-        request = undefined;
+      if (source.request === controller) {
+        source.loadingKey = '';
+        source.request = undefined;
         redraw();
       }
       if (store) {
@@ -154,21 +168,24 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
           const keys = await store.keys();
           await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_CACHE_TILES)).map((key) => store.delete(key)));
         } catch (cause) {
-          console.warn('NASA detail tile cache could not be trimmed.', cause);
+          console.warn('NASA imagery tile cache could not be trimmed.', cause);
         }
       }
     }
   }
 
-  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget) {
+  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget, nightBrightness = 0.1, showLights = true) {
     view = viewport;
     date = renderedDate;
     target = selected;
     frameWidth = renderedWidth;
+    brightness = nightBrightness;
+    lights = showLights;
     if (viewport.zoom <= 1) {
       canvas.hidden = true;
       status.hidden = true;
-      resetTiles();
+      resetTiles(surface);
+      resetTiles(night);
       return;
     }
 
@@ -189,33 +206,30 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
 
     const plan = !useBermuda || bermudaFailed || feather ? tilePlan(viewport, width) : undefined;
-    const tiles = plan && region?.key === plan.key ? region.tiles : undefined;
+    const tiles = plan && surface.region?.key === plan.key ? surface.region.tiles : undefined;
     const local = useBermuda ? bermuda : undefined;
-    if (!plan) resetTiles();
-    else if (!tiles && plan.key !== loadingKey && plan.key !== failedKey) void loadRegion(plan);
+    if (!plan) resetTiles(surface);
+    else if (!tiles && plan.key !== surface.loadingKey && plan.key !== surface.failedKey) void loadRegion(surface, plan);
 
     const message = local ? `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`
       : useBermuda && !bermudaFailed ? 'Loading Bermuda Sentinel-2 detail…'
-      : plan?.key === failedKey ? 'NASA detail unavailable; using the global texture.'
+      : plan?.key === surface.failedKey ? 'NASA detail unavailable; using the global texture.'
       : !tiles ? 'Loading NASA high-resolution detail…'
       : useBermuda ? 'Bermuda detail unavailable; using NASA Blue Marble.' : '';
     status.textContent = message;
     status.hidden = !message;
     canvas.hidden = !local && !tiles;
-    if (canvas.hidden) return;
+    if (canvas.hidden) {
+      resetTiles(night);
+      return;
+    }
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
     ctx.clearRect(0, 0, width, height);
     if (plan && tiles) {
-      const pixelsPerDegree = width * viewport.zoom / 360;
-      const xAt = (x: number) => Math.round((x * plan.span - 180 - plan.west) * pixelsPerDegree);
-      const yAt = (y: number) => Math.round((plan.north - 90 + y * plan.span) * pixelsPerDegree);
-      for (const { x, y, image } of tiles) {
-        const left = xAt(x), top = yAt(y);
-        ctx.drawImage(image, left, top, xAt(x + 1) - left, yAt(y + 1) - top);
-      }
+      drawTiles(ctx, plan, tiles, viewport, width);
     }
     if (local) {
       const topLeft = mapPosition(viewport, bermudaDetail.west, bermudaDetail.north);
@@ -244,11 +258,22 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
         ctx.drawImage(local, x, y, w, h);
       }
     }
-    applyDaylight(viewport, renderedDate);
+    applyNight(viewport, renderedDate, nightBrightness, showLights);
   }
 
-  function applyDaylight(viewport: MapView, renderedDate: Date) {
+  function drawTiles(destination: CanvasRenderingContext2D, plan: ReturnType<typeof tilePlan>, tiles: Tile[], viewport: MapView, width: number) {
+    const pixelsPerDegree = width * viewport.zoom / 360;
+    const xAt = (x: number) => Math.round((x * plan.span - 180 - plan.west) * pixelsPerDegree);
+    const yAt = (y: number) => Math.round((plan.north - 90 + y * plan.span) * pixelsPerDegree);
+    for (const { x, y, image } of tiles) {
+      const left = xAt(x), top = yAt(y);
+      destination.drawImage(image, left, top, xAt(x + 1) - left, yAt(y + 1) - top);
+    }
+  }
+
+  function applyNight(viewport: MapView, renderedDate: Date, nightBrightness: number, showLights: boolean) {
     // The soft terminator does not need the same resolution as the imagery.
+    const surfaceBrightness = Math.sqrt(nightBrightness);
     const width = Math.min(1024, canvas.width), height = width / 2;
     if (mask.width !== width || mask.height !== height) {
       mask.width = width;
@@ -261,6 +286,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     const longitudes = Float64Array.from({ length: width }, (_, x) =>
       Math.cos((center + (x + 0.5 - width / 2) / width * (2 * Math.PI / viewport.zoom) - sun.longitude * RAD)));
     const data = maskContext.createImageData(width, height);
+    let hasNight = false;
     for (let y = 0; y < height; y++) {
       const latitude = (viewport.latitude + (0.5 - (y + 0.5) / height) * 180 / viewport.zoom) * RAD;
       const sinLat = Math.sin(latitude), cosLat = Math.cos(latitude);
@@ -268,20 +294,77 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
         const sine = sinLat * sinDec + cosLat * cosDec * longitudes[x];
         const light = Math.max(0, Math.min(1, (sine + 0.105) / 0.157));
         const daylight = light * light * (3 - 2 * light);
+        if (daylight < 1) hasNight = true;
         const index = (y * width + x) * 4;
-        data.data[index] = data.data[index + 1] = data.data[index + 2] = 255;
-        data.data[index + 3] = Math.round(daylight * 255);
+        data.data[index + 3] = Math.round((1 - daylight) * (1 - surfaceBrightness) * 255);
       }
     }
     maskContext.putImageData(data, 0, 0);
-    ctx.globalCompositeOperation = 'destination-in';
+    ctx.globalCompositeOperation = 'source-atop';
     ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+
+    if (!showLights || !hasNight) {
+      resetTiles(night);
+      return;
+    }
+    if (!globalLights && !loadingGlobalLights && !globalLightsFailed) {
+      loadingGlobalLights = true;
+      void fetch(`${import.meta.env.BASE_URL}textures/night.jpg`)
+        .then((response) => {
+          if (!response.ok) throw new Error(`Global night lights returned HTTP ${response.status}.`);
+          return response.blob();
+        })
+        .then((blob) => createImageBitmap(blob))
+        .then((image) => { globalLights = image; })
+        .catch((cause: unknown) => {
+          console.warn('Global night lights could not be loaded.', cause);
+          globalLightsFailed = true;
+        })
+        .finally(() => { loadingGlobalLights = false; redraw(); });
+    }
+    const plan = tilePlan(viewport, canvas.width);
+    const tiles = night.region?.key === plan.key ? night.region.tiles : undefined;
+    if (!tiles && plan.key !== night.loadingKey && plan.key !== night.failedKey) void loadRegion(night, plan);
+    if (night.failedKey === plan.key) {
+      status.textContent = `${status.hidden ? '' : `${status.textContent} · `}Detailed night lights unavailable; ${globalLightsFailed ? 'global lights are also unavailable.' : 'using global lights.'}`;
+      status.hidden = false;
+    }
+    if (!tiles && !globalLights) return;
+    if (lightsCanvas.width !== canvas.width || lightsCanvas.height !== canvas.height) {
+      lightsCanvas.width = canvas.width;
+      lightsCanvas.height = canvas.height;
+    }
+    lightsContext.clearRect(0, 0, lightsCanvas.width, lightsCanvas.height);
+    if (tiles) {
+      drawTiles(lightsContext, plan, tiles, viewport, canvas.width);
+    } else if (globalLights) {
+      const pixelsPerDegree = canvas.width * viewport.zoom / 360;
+      const west = viewport.longitude - 180 / viewport.zoom;
+      const north = viewport.latitude + 90 / viewport.zoom;
+      const firstWorld = Math.floor((west + 180) / 360);
+      for (let world = firstWorld; world <= Math.floor((viewport.longitude + 180 / viewport.zoom + 180) / 360); world++) {
+        lightsContext.drawImage(globalLights, (world * 360 - 180 - west) * pixelsPerDegree,
+          (north - 90) * pixelsPerDegree, 360 * pixelsPerDegree, 180 * pixelsPerDegree);
+      }
+    }
+    for (let i = 3; i < data.data.length; i += 4) {
+      data.data[i] = Math.round(data.data[i] / (1 - surfaceBrightness) * 0.9);
+    }
+    maskContext.putImageData(data, 0, 0);
+    lightsContext.globalCompositeOperation = 'destination-in';
+    lightsContext.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    lightsContext.drawImage(canvas, 0, 0);
+    lightsContext.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(lightsCanvas, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
   }
 
   window.addEventListener('online', () => {
-    failedKey = '';
+    surface.failedKey = night.failedKey = '';
     bermudaFailed = false;
+    globalLightsFailed = false;
     redraw();
   });
   return { draw };
