@@ -150,6 +150,48 @@ test('country outlines cross the antimeridian without a false border along it', 
   ])).toEqual(['solid', 'none']);
 });
 
+for (const [name, view, longitude, latitude, territory] of [
+  ['Central America', regionView(-84.5, 12.75, 12), -84.1, 9.95, 'Costa Rica'],
+  ['Caribbean', regionView(-72, 18.5, 0.9 * 180 / 19), -66.4, 18.2, 'Puerto Rico'],
+] as const) {
+  test(`snaps to ${name} and then ${territory}`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+      lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    })));
+    await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+    const instant = new Date('2026-03-20T18:00:00Z');
+    await page.clock.setFixedTime(instant);
+    await page.goto('./');
+    await expect(page.locator('#loading')).toBeHidden();
+    await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, longitude, latitude, name);
+    await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
+    const borders = page.locator('#country-borders');
+    await expect(borders).toBeHidden();
+    await snap(page, view, longitude, latitude, territory);
+    await expect(borders).toBeVisible();
+  });
+}
+
+test('zooms from the Hamilton label to the Bermuda region, territory, and a parish', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  await page.route('https://gibs.earthdata.nasa.gov/wmts/epsg3857/**', (route) => route.fulfill({ status: 404 }));
+  await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const label = page.getByRole('button', { name: 'Local time in Hamilton', exact: true }).getByText('Hamilton', { exact: true });
+  await label.dblclick({ modifiers: ['Control'] });
+  await expect(page.locator('#notice')).toHaveText('Bermuda region');
+  await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
+  const borders = page.locator('#country-borders');
+  await expect(borders).toBeHidden();
+  await snap(page, regionView(-64.7668, 32.3184, 256), -64.81, 32.27, 'Bermuda');
+  await expect(borders).toBeVisible();
+  await snap(page, regionView(-64.7668, 32.3184, 0.9 * 180 / 0.1406), -64.81, 32.27, 'Warwick, Bermuda');
+  await expect(borders).toBeVisible();
+});
+
 test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,

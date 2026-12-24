@@ -291,7 +291,8 @@ async function zoomIn(point: { clientX: number; clientY: number }) {
   const level = regionHistory.length;
   if (level >= 3) { notify('Already at the subdivision level.'); return; }
   if (level ? renderedFrame.view !== regionHistory.at(-1)?.view : renderedFrame.view.zoom !== 1) return;
-  const { latitude, longitude } = positionAt(point, renderedFrame.view);
+  const { latitude, longitude } = cities.cityAt(document.elementFromPoint(point.clientX, point.clientY))
+    ?? positionAt(point, renderedFrame.view);
   const version = ++navigationVersion;
   try {
     const target = await snapAt(longitude, latitude, level);

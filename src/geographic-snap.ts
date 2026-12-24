@@ -4,7 +4,7 @@ type Point = [number, number];
 type Ring = Point[];
 type Polygon = Ring[];
 interface Area { name: string; polygons: Polygon[] }
-export interface Country extends Area { code: string; continent: string }
+export interface Country extends Area { code: string; continent: string; subregion: string }
 interface Subdivision extends Area { country: string; countryCode: string }
 
 export interface SnapTarget {
@@ -14,7 +14,9 @@ export interface SnapTarget {
   country?: Country;
 }
 
-const regions: Record<string, [number, number, number, number]> = {
+type Bounds = [west: number, south: number, east: number, north: number];
+
+const regions: Record<string, Bounds> = {
   'North America': [-190, 5, -10, 85],
   'South America': [-83, -57, -33, 14],
   Europe: [-26, 34, 65, 82],
@@ -23,6 +25,10 @@ const regions: Record<string, [number, number, number, number]> = {
   Oceania: [110, -50, 230, 25],
   Antarctica: [-180, -90, 180, -60],
 };
+
+const centralAmerica: Bounds = [-94, 6, -75, 19.5];
+const caribbean: Bounds = [-86, 9, -58, 28];
+const BERMUDA = { code: 'BMU', regionZoom: 256, territoryZoom: 1280, parishZoom: 4096, snapRadiusDegrees: 0.75 };
 
 function inRing(ring: Ring, longitude: number, latitude: number): boolean {
   let inside = false;
@@ -44,13 +50,13 @@ function contains(area: Area, longitude: number, latitude: number): boolean {
   return area.polygons.some((polygon) => containsPolygon(polygon, longitude, latitude));
 }
 
-function boundsView([west, south, east, north]: [number, number, number, number]): MapView {
+function boundsView([west, south, east, north]: Bounds, maxZoom = 128): MapView {
   const longitude = ((west + east) / 2 + 540) % 360 - 180;
-  const zoom = Math.max(1.001, Math.min(128, 0.9 * Math.min(360 / (east - west), 180 / (north - south))));
+  const zoom = Math.max(1.001, Math.min(maxZoom, 0.9 * Math.min(360 / (east - west), 180 / (north - south))));
   return regionView(longitude, (south + north) / 2, zoom);
 }
 
-function areaView(area: Area): MapView {
+function areaView(area: Area, maxZoom?: number): MapView {
   const longitudes: number[] = [];
   let south = 90, north = -90;
   for (const polygon of area.polygons) {
@@ -66,15 +72,21 @@ function areaView(area: Area): MapView {
     const next = i + 1 < longitudes.length ? longitudes[i + 1] : longitudes[0] + 360;
     if (next - longitudes[i] > gap) { gap = next - longitudes[i]; start = next % 360; }
   }
-  return boundsView([start, south, start + 360 - gap, north]);
+  return boundsView([start, south, start + 360 - gap, north], maxZoom);
 }
 
 function regionAt(country: Country, longitude: number, latitude: number): { name: string; view: MapView } | undefined {
-  const preferred = country.name === 'Russia' && longitude >= 60 ? 'Asia' : country.continent;
-  const inside = ([west, south, east, north]: [number, number, number, number]) => {
+  const inside = ([west, south, east, north]: Bounds) => {
     const relative = ((longitude - west) % 360 + 360) % 360;
     return relative <= east - west && latitude >= south && latitude <= north;
   };
+  if (country.subregion === 'Central America' && country.code !== 'MEX') {
+    return { name: 'Central America', view: boundsView(centralAmerica) };
+  }
+  if (country.subregion === 'Caribbean' || (country.continent === 'Europe' && inside(caribbean))) {
+    return { name: 'Caribbean', view: boundsView(caribbean) };
+  }
+  const preferred = country.name === 'Russia' && longitude >= 60 ? 'Asia' : country.continent;
   const name = regions[preferred] && inside(regions[preferred])
     ? preferred : Object.keys(regions).find((key) => inside(regions[key]));
   if (name) return { name, view: boundsView(regions[name]) };
@@ -151,12 +163,22 @@ export async function snapAt(longitude: number, latitude: number, level: number)
     const subdivision = (await subdivisionsPromise).find((area) => contains(area, longitude, latitude));
     return subdivision
       ? {
-        kind: 'subdivision', name: `${subdivision.name}, ${subdivision.country}`, view: areaView(subdivision),
+        kind: 'subdivision', name: `${subdivision.name}, ${subdivision.country}`,
+        view: areaView(subdivision, subdivision.countryCode === BERMUDA.code ? BERMUDA.parishZoom : undefined),
         country: countries.find(({ code }) => code === subdivision.countryCode),
       }
       : undefined;
   }
   const country = countries.find((area) => contains(area, longitude, latitude));
+  const bermuda = countries.find(({ code }) => code === BERMUDA.code);
+  if (bermuda && (!country || country === bermuda)) {
+    const view = areaView(bermuda, BERMUDA.regionZoom);
+    if (country || Math.hypot(longitude - view.longitude, latitude - view.latitude) <= BERMUDA.snapRadiusDegrees) {
+      return level === 1
+        ? { kind: 'country', name: bermuda.name, view: areaView(bermuda, BERMUDA.territoryZoom), country: bermuda }
+        : { kind: 'region', name: 'Bermuda region', view };
+    }
+  }
   if (!country) return undefined;
   if (level === 1) return { kind: 'country', name: country.name, view: countryView(country, longitude, latitude), country };
   const region = regionAt(country, longitude, latitude);
