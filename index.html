@@ -31,9 +31,10 @@
               <p id="map-detail-status" hidden></p>
               <p id="precipitation-observation" role="status" hidden></p>
               <div id="precipitation-legend" role="group" aria-label="Estimated rain and snow rates, millimeters of liquid equivalent per hour" hidden>
-                <span>Rain</span><i style="--rain: #009424"></i><span>0.2</span><i style="--rain: #ffb006"></i><span>2</span><i style="--rain: #e70000"></i><span>10</span>
-                <span>Snow</span><i style="--rain: #8febf1"></i><span>0.2</span><i style="--rain: #4048d2"></i><span>2</span><i style="--rain: #770bd1"></i><span>10</span>
-                <span>mm/h liquid equivalent</span>
+                <span>Rain</span><span class="precipitation-ramp precipitation-rain" aria-hidden="true"></span>
+                <span>Snow</span><span class="precipitation-ramp precipitation-snow" aria-hidden="true"></span>
+                <div class="precipitation-scale"><span>0.1</span><span>1</span><span>10</span><span>53+</span></div>
+                <span class="precipitation-unit">mm/h liquid equivalent</span>
               </div>
               <button id="precipitation-loop" type="button" aria-controls="precipitation-layer precipitation-observation" hidden>Play recent rain and snow</button>
               <p id="precipitation-loop-status" role="status" hidden></p>

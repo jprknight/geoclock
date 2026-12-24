@@ -69,7 +69,7 @@ The badge shows the model's UTC analysis time. GFS cycles are six hours apart an
 
 ## Precipitation
 
-Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rates over land and oceans. The map shows the latest available half-hour interval and labels its UTC observation time, typically several hours behind the live clock. The legend shows rates in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are transparent. This is not live radar, a forecast, or a warning.
+Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rates over land and oceans. The basemap dims while a precipitation frame is visible so rain (green through red) and snow (cyan through purple) stand out. The map shows the latest available half-hour interval and labels its UTC observation time, typically several hours behind the live clock. Separate rain and snow color bars share a scale in liquid-equivalent mm/h. Dry areas, rates below 0.1 mm/h, and missing observations are uncolored. This is not live radar, a forecast, or a warning.
 
 The layer fetches data only when selected. **Play recent rain and snow** loads up to two earlier hourly snapshots on demand and then returns to the latest frame. Only the latest successful frame is saved for offline reloads. It is marked stale if a refresh fails or the tab goes offline, and is hidden when it reaches 24 hours old.
 
