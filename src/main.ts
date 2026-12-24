@@ -1,6 +1,7 @@
 import './style.css';
 import { element } from './dom';
-import { longitudeAtMapFraction, solarElevation, solarPosition } from './solar';
+import { solarElevation, solarPosition } from './solar';
+import { mapCoordinates, regionView, WORLD_VIEW, ZOOM_LEVELS, type MapView } from './map-view';
 import { EarthRenderer } from './renderer';
 import { initCityLayer } from './cities';
 import { initStormLayer } from './storms';
@@ -16,6 +17,7 @@ const defaults: Settings = { lights: true, cities: true, iss: true, brightness: 
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
+const map = element('map-stage');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
 const oceanRelief = element<HTMLInputElement>('ocean-relief');
@@ -40,13 +42,14 @@ function ensureTimezones() {
   }
   return timezoneReady;
 }
-const worldClock = initWorldClock(element('map-stage'), (latitude, longitude) => timezones?.lookup(latitude, longitude));
-const cities = initCityLayer(element('map-stage'), (city, x, y) => worldClock.showCity(city, x, y));
+const worldClock = initWorldClock(map, (latitude, longitude) => timezones?.lookup(latitude, longitude));
+const cities = initCityLayer(map, (city, x, y) => worldClock.showCity(city, x, y));
 let settings = { ...defaults };
 let displayed = new Date();
 let lastDraw = 0;
 let pendingDraws = 0;
-let renderedDate: Date | null = null;
+let renderedFrame: { date: Date; view: MapView } | undefined;
+const regionHistory: MapView[] = [];
 let idleTimer: ReturnType<typeof setTimeout>;
 let noticeTimer: ReturnType<typeof setTimeout>;
 let lastError = '';
@@ -124,18 +127,19 @@ function updateTime() {
 async function draw() {
   pendingDraws++;
   const date = new Date(displayed);
+  const view = regionHistory.at(-1) ?? { ...WORLD_VIEW, longitude: solarPosition(date).longitude };
   try {
     await ensureTimezones();
-    if (await renderer.draw(date, settings.lights, settings.brightness, settings.oceanRelief)) {
-      renderedDate = date;
-      const centerLongitude = solarPosition(date).longitude;
-      weatherSystems.draw(centerLongitude, canvas.width);
-      precipitation.draw(centerLongitude, canvas.width);
-      timezones?.draw(centerLongitude, canvas.width, canvas.height);
-      worldClock.setCenterLongitude(centerLongitude);
-      cities.updateCenterLongitude(centerLongitude);
-      storms.draw(centerLongitude, canvas.width, canvas.height);
-      iss.update(displayed, centerLongitude, canvas.width, canvas.height);
+    if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
+      renderedFrame = { date, view };
+      map.classList.toggle('region-view', view.zoom > 1);
+      weatherSystems.draw(view, canvas.width);
+      precipitation.draw(view, canvas.width);
+      timezones?.draw(view, canvas.width, canvas.height);
+      worldClock.setMapView(view);
+      cities.setMapView(view);
+      storms.draw(view, canvas.width, canvas.height);
+      iss.update(displayed, view, canvas.width, canvas.height);
       element('render-quality').textContent = renderer.qualityLabel;
       element('loading').hidden = true;
       error.hidden = true;
@@ -243,25 +247,61 @@ element('fullscreen').onclick = async () => {
 document.addEventListener('fullscreenchange', () => {
   element('fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
-canvas.onclick = (event) => {
-  if (!renderedDate) return;
+function positionAt(event: MouseEvent, view: MapView) {
   const rect = canvas.getBoundingClientRect();
-  const latitude = 90 - (event.clientY - rect.top) / rect.height * 180;
-  const sun = solarPosition(renderedDate);
-  const longitude = longitudeAtMapFraction((event.clientX - rect.left) / rect.width, sun.longitude);
+  return mapCoordinates(view, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+}
+
+function viewChanged() {
+  worldClock.hideTooltip();
+  element('location').textContent = '';
+  updateTime();
+  void draw();
+}
+
+function isMapHit(event: MouseEvent) {
+  return event.target instanceof Element && Boolean(event.target.closest('#earth, .city-marker, #storm-image-details'));
+}
+
+map.addEventListener('click', (event) => {
+  if (event.ctrlKey && isMapHit(event)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, { capture: true });
+
+map.addEventListener('dblclick', (event) => {
+  if (!event.ctrlKey || !isMapHit(event) || !renderedFrame) return;
+  event.preventDefault();
+  const zoom = ZOOM_LEVELS[regionHistory.length];
+  if (zoom === undefined || renderedFrame.view.zoom !== (regionHistory.at(-1)?.zoom ?? 1)) return;
+  const { latitude, longitude } = positionAt(event, renderedFrame.view);
+  regionHistory.push(regionView(longitude, latitude, zoom));
+  viewChanged();
+});
+
+canvas.onclick = (event) => {
+  if (!renderedFrame) return;
+  if (regionHistory.length) {
+    regionHistory.pop();
+    viewChanged();
+    return;
+  }
+  const { latitude, longitude } = positionAt(event, renderedFrame.view);
+  const sun = solarPosition(renderedFrame.date);
   const elevation = solarElevation(latitude, longitude, sun);
   const condition = elevation >= 0 ? 'Daylight' : elevation >= -6 ? 'Civil twilight' : elevation >= -18 ? 'Twilight' : 'Night';
   element('location').textContent = `${Math.abs(latitude).toFixed(1)}°${latitude >= 0 ? 'N' : 'S'}, ${Math.abs(longitude).toFixed(1)}°${longitude >= 0 ? 'E' : 'W'} · ${condition} · Sun altitude ${elevation.toFixed(1)}°`;
 };
 canvas.addEventListener('contextlost', (event) => {
   event.preventDefault();
-  renderedDate = null;
+  renderedFrame = undefined;
   report('Graphics context was lost. Waiting for the browser to restore it.');
 });
 canvas.addEventListener('contextrestored', () => { void draw(); });
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
-  renderedDate = null;
+  renderedFrame = undefined;
   report('Graphics context was lost. Waiting for the browser to restore it.');
 });
 canvas.addEventListener('webglcontextrestored', () => {
@@ -279,6 +319,10 @@ document.addEventListener('keydown', (event) => {
     const wasOpen = !about.hidden;
     panel(false);
     if (wasOpen) element('about-toggle').focus();
+    else if (regionHistory.length) {
+      regionHistory.length = 0;
+      viewChanged();
+    }
     return;
   }
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat
@@ -377,7 +421,7 @@ setInterval(() => {
   if (document.hidden) return;
   const now = performance.now();
   updateTime();
-  if (renderedDate) iss.update(displayed, solarPosition(renderedDate).longitude, canvas.width, canvas.height);
+  if (renderedFrame) iss.update(displayed, renderedFrame.view, canvas.width, canvas.height);
   if (pendingDraws === 0 && now - lastDraw > 10000) {
     lastDraw = now;
     void draw();

@@ -6,7 +6,7 @@ This is the project handoff through December 23, 2026. It records current behavi
 
 - [GeoClock](https://jprknight.github.io/geoclock/) is a fullscreen world clock for an all-day display. The Earth is the main interface; controls and explanations should stay out of its way until needed.
 - The project started as Earth Sunlight Map and was renamed to `jprknight/geoclock`. Use `/geoclock/` for the published site. It is a static TypeScript/Vite app on GitHub Pages: no application server, accounts, API keys, or analytics. Some enabled layers fetch public feeds directly from the browser.
-- Fit the **whole 2:1 map** into the largest available rectangle. Do not crop or stretch it to fill a differently shaped screen. Keep the daylit side centered by rolling the **map** with the subsolar longitude, rather than moving the Sun across a fixed map.
+- Fit the **whole 2:1 map** into the largest available rectangle by default. Do not crop or stretch it to fill a differently shaped screen. Keep the daylit side centered by rolling the **map** with the subsolar longitude. An explicit Ctrl+double-click opens a geographically fixed regional view; repeat to zoom further, click the map to step out, or press Esc to reset. Sunlight keeps updating in both views.
 - The local and UTC clocks use the same size as the date; UTC stays gold. The local clock follows the browser's time zone and daylight saving rules, rather than being hard-coded to Eastern time. On wide maps the controls are centered in the bottom clock row; on narrow maps they sit above it. Status and credits belong in **About**.
 - **Storms**, **Wind**, **Precipitation**, and **None** are mutually exclusive. Storms is the default because the cyclone should appear without clicks. Respect saved choices. **ISS**, **Lights**, and **Cities** are independent and on by default. Display preferences are local to the browser.
 
@@ -27,7 +27,7 @@ ISS orbital elements refresh every 30 minutes. Try [CelesTrak](https://celestrak
 ### Rendering invariants
 
 - [The renderer](../src/renderer.ts) uses WebGL 2 profiles from 1440 to 3840 pixels wide, selected using available graphics limits, display size and pixel density, and measured GPU time. The maximum is 3840 x 1920, not stretched 3840 x 2160. Canvas 2D is capped at 1440 x 720. Both use the same underlying 2048 x 1024 Earth textures, so 4K output does not create extra surface detail.
-- Earth, overlays, tooltips, and geographic inspection must agree on the center longitude. [Solar and map coordinate helpers](../src/solar.ts) and [wrapped map paths](../src/map-path.ts) are shared geometry. Draw overlays against the center and canvas dimensions of the Earth frame that actually rendered.
+- Earth, overlays, tooltips, and geographic inspection share the [map view](../src/map-view.ts) and [wrapped map paths](../src/map-path.ts). Draw overlays against the view and canvas dimensions of the Earth frame that actually rendered. The view determines the visible region, not the Sun's position.
 - The first WebGL deployment exposed an upside-down texture mapping and separately lost city lights on the night side. Check north-up orientation, dark terrain versus light emission, visible twilight, and seam behavior in both renderers. Report context loss and reconstruct resources when the browser restores the context.
 
 ## Weather data

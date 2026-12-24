@@ -1,6 +1,6 @@
 import { element } from './dom';
 import { strokeWrappedMapPath } from './map-path';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
 import { readStormReports, STORM_FEED, type Storm, type StormReports } from './storm-feed';
 import { initStormSatellite } from './storm-satellite';
 import { selectGoesSatellite } from './goes';
@@ -57,7 +57,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   let returnFocus: HTMLButtonElement = reportsButton;
   let rendered = '';
   let visibleStorms: Storm[] = [];
-  let centerLongitude = 0;
+  let view = WORLD_VIEW;
   let selectedStormId: string | undefined;
   let satelliteStopped = false;
 
@@ -71,19 +71,17 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     ctx.lineWidth = 1.5 * width / (track.clientWidth || width);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    strokeWrappedMapPath(ctx, selected.track.map(({ longitude, latitude }) => [longitude, latitude]), centerLongitude);
+    strokeWrappedMapPath(ctx, selected.track.map(({ longitude, latitude }) => [longitude, latitude]), view);
   }
 
   function selectStorm(id?: string) {
     selectedStormId = id;
     const selected = visibleStorms.find((storm) => storm.id === id);
     satellite.select(selected, selected ? element(`storm-satellite-${selected.id}`) : undefined);
-    imageDetails.hidden = !selected;
     if (selected) {
       imageDetails.setAttribute('aria-label', `Open report for ${selected.title}`);
-      imageDetails.style.top = `${(90 - selected.latitude) / 180 * 100}%`;
-      reposition(selected);
     }
+    reposition(selected);
     for (const button of list.querySelectorAll<HTMLButtonElement>('button[data-show-storm]')) {
       if (button.dataset.showStorm === id) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
@@ -92,7 +90,11 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   }
 
   function reposition(storm = visibleStorms.find(({ id }) => id === selectedStormId)) {
-    if (storm) imageDetails.style.left = `${mapFractionAtLongitude(storm.longitude, centerLongitude) * 100}%`;
+    if (!storm) { imageDetails.hidden = true; return; }
+    const { x, y } = mapPosition(view, storm.longitude, storm.latitude);
+    imageDetails.hidden = x < 0 || x > 1 || y < 0 || y > 1;
+    imageDetails.style.left = `${x * 100}%`;
+    imageDetails.style.top = `${y * 100}%`;
   }
 
   function hideReport() {
@@ -277,9 +279,9 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   return {
     closePanel,
     setEnabled,
-    draw(longitude: number, width: number, height: number) {
-      centerLongitude = longitude;
-      satellite.draw(longitude, width);
+    draw(next: MapView, width: number, height: number) {
+      view = next;
+      satellite.draw(view, width);
       if (track.width !== width || track.height !== height) {
         track.width = width;
         track.height = height;

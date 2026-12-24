@@ -1,7 +1,7 @@
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec, type SatRec } from 'satellite.js';
 import { element } from './dom';
 import { strokeWrappedMapPath } from './map-path';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, type MapView } from './map-view';
 
 export const ISS_FEED = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
 const ISS_FALLBACK_FEED = 'https://api.wheretheiss.at/v1/satellites/25544/tles?format=text';
@@ -45,7 +45,7 @@ export function initIssLayer(notify: (message: string) => void) {
   let fetchError = '';
   let source = 'cached orbital elements';
   let lastSecond = NaN;
-  let lastCenter = NaN;
+  let lastView: MapView | undefined;
 
   function setStatus(message: string) {
     status.textContent = message;
@@ -119,7 +119,7 @@ export function initIssLayer(notify: (message: string) => void) {
 
   return {
     setEnabled,
-    update(date: Date, centerLongitude: number, width = 1440, height = 720) {
+    update(date: Date, view: MapView, width = 1440, height = 720) {
       if (!enabled || !record) return;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -127,9 +127,9 @@ export function initIssLayer(notify: (message: string) => void) {
         lastSecond = NaN;
       }
       const second = Math.floor(date.getTime() / 1000);
-      if (second === lastSecond && centerLongitude === lastCenter) return;
+      if (second === lastSecond && view === lastView) return;
       lastSecond = second;
-      lastCenter = centerLongitude;
+      lastView = view;
       const scale = width / 1440;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const epoch = (record.jdsatepoch - 2440587.5) * 86_400_000;
@@ -148,11 +148,12 @@ export function initIssLayer(notify: (message: string) => void) {
           const point = position(record, new Date(date.getTime() + minute * 60_000));
           track.push([point.longitude, point.latitude]);
         }
-        strokeWrappedMapPath(ctx, track, centerLongitude);
+        strokeWrappedMapPath(ctx, track, view);
         ctx.setLineDash([]);
         const point = position(record, date);
-        const x = mapFractionAtLongitude(point.longitude, centerLongitude) * canvas.width;
-        const y = (90 - point.latitude) / 180 * canvas.height;
+        const projected = mapPosition(view, point.longitude, point.latitude);
+        const x = projected.x * canvas.width;
+        const y = projected.y * canvas.height;
         ctx.fillStyle = '#ffdf55';
         ctx.strokeStyle = '#101113';
         ctx.lineWidth = 2 * scale;

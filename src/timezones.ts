@@ -1,6 +1,7 @@
 import zones from './timezone-zones.json';
 import dateLine from './international-date-line.json';
 import { strokeWrappedMapPath } from './map-path';
+import type { MapView } from './map-view';
 
 const WIDTH = 2880;
 const HEIGHT = 1440;
@@ -37,7 +38,7 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       const index = (y * WIDTH + x) * 4;
       return zones[data[index] * 256 + data[index + 1]] || undefined;
     },
-    draw(centerLongitude: number, width: number, height: number) {
+    draw(view: MapView, width: number, height: number) {
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -49,7 +50,7 @@ export async function loadTimezones(canvas: HTMLCanvasElement) {
       overlay.lineCap = 'round';
       overlay.setLineDash([0, 8 * scale]);
       for (const segment of dateLine) {
-        strokeWrappedMapPath(overlay, segment.map(([longitude, latitude]) => [longitude, latitude]), centerLongitude);
+        strokeWrappedMapPath(overlay, segment.map(([longitude, latitude]) => [longitude, latitude]), view);
       }
     },
   };

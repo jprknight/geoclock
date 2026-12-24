@@ -1,5 +1,5 @@
 import { element } from './dom';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, type MapView } from './map-view';
 import type { TimezoneCity } from './world-clock';
 
 const majorCities: TimezoneCity[] = [
@@ -97,12 +97,13 @@ export function initCityLayer(
   function layoutLabels() {
     if (overlay.hidden) return;
     const mapBounds = map.getBoundingClientRect();
-    const occupied = markers.map(({ dot }) => dot.getBoundingClientRect());
+    const visible = markers.filter(({ marker }) => !marker.hidden);
+    const occupied = visible.map(({ dot }) => dot.getBoundingClientRect());
     const gap = 2;
     const fits = (box: DOMRect) => box.left >= mapBounds.left + gap && box.right <= mapBounds.right - gap
       && box.top >= mapBounds.top + gap && box.bottom <= mapBounds.bottom - gap
       && !occupied.some((other) => overlaps(box, other, gap));
-    const placements = markers.map(({ marker, label, city }) => {
+    const placements = visible.map(({ marker, label, city }) => {
       const anchor = marker.getBoundingClientRect();
       const { width, height } = label.getBoundingClientRect();
       const top = anchor.top + (anchor.height - height) / 2;
@@ -123,11 +124,13 @@ export function initCityLayer(
 
   new ResizeObserver(layoutLabels).observe(map);
 
-  function reposition(centerLongitude: number) {
+  function reposition(view: MapView) {
     for (const { marker, city } of markers) {
-      const fraction = mapFractionAtLongitude(city.longitude, centerLongitude);
-      marker.style.left = `${fraction * 100}%`;
-      marker.style.top = `${(90 - city.latitude) / 180 * 100}%`;
+      const { x, y } = mapPosition(view, city.longitude, city.latitude);
+      marker.hidden = x < 0 || x > 1 || y < 0 || y > 1;
+      if (marker.hidden) continue;
+      marker.style.left = `${x * 100}%`;
+      marker.style.top = `${y * 100}%`;
     }
     layoutLabels();
   }
@@ -137,8 +140,6 @@ export function initCityLayer(
       overlay.hidden = !enabled;
       if (enabled) layoutLabels();
     },
-    updateCenterLongitude(longitude: number) {
-      reposition(longitude);
-    },
+    setMapView: reposition,
   };
 }

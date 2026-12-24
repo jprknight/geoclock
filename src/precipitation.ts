@@ -1,5 +1,5 @@
 import { element } from './dom';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
@@ -112,7 +112,7 @@ export function initPrecipitation() {
   let playbackFrame: Frame | undefined;
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let longitude = 0, renderWidth = 0;
+  let view = WORLD_VIEW, renderWidth = 0;
 
   function setCurrent(next?: Frame) {
     if (current?.image instanceof ImageBitmap) current.image.close();
@@ -143,10 +143,16 @@ export function initPrecipitation() {
       canvas.width = width;
       canvas.height = height;
     }
-    const x = Math.round(mapFractionAtLongitude(-180, longitude) * width);
+    const origin = mapPosition(view, -180, 90);
+    const x = Math.round(origin.x * width);
+    const y = origin.y * height;
+    const worldWidth = width * view.zoom;
+    const worldHeight = height * view.zoom;
     ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(visible.image, 0, 0, WORLD_WIDTH, WORLD_WIDTH / 2, x - width, 0, width, height);
-    ctx.drawImage(visible.image, 0, 0, WORLD_WIDTH, WORLD_WIDTH / 2, x, 0, width, height);
+    for (const left of [x - worldWidth, x, x + worldWidth]) {
+      if (left >= width || left + worldWidth <= 0) continue;
+      ctx.drawImage(visible.image, 0, 0, WORLD_WIDTH, WORLD_WIDTH / 2, left, y, worldWidth, worldHeight);
+    }
   }
 
   function stopLoop(message = '') {
@@ -264,8 +270,8 @@ export function initPrecipitation() {
       if (!value) cancel();
       else { render(); void enable(); }
     },
-    draw(centerLongitude: number, earthWidth: number) {
-      longitude = centerLongitude;
+    draw(next: MapView, earthWidth: number) {
+      view = next;
       renderWidth = earthWidth;
       if (enabled) render();
     },

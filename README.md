@@ -22,6 +22,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
+- Hold **Ctrl** and double-click to zoom into a location. Repeat for a closer view, click the zoomed map to step out, or press **Esc** to return to the rolling world view. Regional zoom uses the existing textures and layers, not a higher-resolution street map or political boundaries.
 - Offline operation after the offline-ready indicator appears, including all twelve seasonal textures, night lights, and ocean relief.
 - A new version waits in the background and shows **Update available** once ready. **Reload to update** refreshes only the tab where you accept it.
 - Responsive layouts, keyboard-operable controls, reduced-motion-friendly interface transitions, and visible download/storage errors.

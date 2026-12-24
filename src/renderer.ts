@@ -1,4 +1,5 @@
 import { seasonalBlend, solarPosition } from './solar';
+import type { MapView } from './map-view';
 
 const WIDTH = 1440;
 const HEIGHT = WIDTH / 2;
@@ -28,6 +29,9 @@ interface GpuBackend {
   reliefTexture: WebGLUniformLocation | null;
   resolution: WebGLUniformLocation | null;
   shift: WebGLUniformLocation | null;
+  invZoom: WebGLUniformLocation | null;
+  centerLatitude: WebGLUniformLocation | null;
+  sunOffset: WebGLUniformLocation | null;
   sinDeclination: WebGLUniformLocation | null;
   cosDeclination: WebGLUniformLocation | null;
   blend: WebGLUniformLocation | null;
@@ -55,6 +59,9 @@ uniform sampler2D u_nightTexture;
 uniform sampler2D u_reliefTexture;
 uniform vec2 u_resolution;
 uniform float u_shift;
+uniform float u_invZoom;
+uniform float u_centerLatitude;
+uniform float u_sunOffset;
 uniform float u_sinDeclination;
 uniform float u_cosDeclination;
 uniform float u_blend;
@@ -64,12 +71,12 @@ uniform bool u_relief;
 out vec4 outColor;
 void main() {
   const float PI = 3.141592653589793;
-  vec2 screen = gl_FragCoord.xy / u_resolution;
-  vec2 uv = vec2(fract(screen.x + u_shift), screen.y);
+  vec2 offset = (gl_FragCoord.xy / u_resolution - 0.5) * u_invZoom;
+  vec2 uv = vec2(fract(0.5 + offset.x + u_shift), 0.5 + offset.y + u_centerLatitude);
   vec3 first = texture(u_textureA, uv).rgb;
   vec3 second = texture(u_textureB, uv).rgb;
-  float latitude = (screen.y - 0.5) * PI;
-  float longitude = (screen.x - 0.5) * (2.0 * PI);
+  float latitude = (offset.y + u_centerLatitude) * PI;
+  float longitude = offset.x * (2.0 * PI) + u_sunOffset;
   float sine = sin(latitude) * u_sinDeclination
     + cos(latitude) * u_cosDeclination * cos(longitude);
   float t = clamp((sine + 0.105) / 0.157, 0.0, 1.0);
@@ -150,6 +157,9 @@ function createGpuBackend(canvas: HTMLCanvasElement): GpuBackend | undefined {
     reliefTexture: locations('u_reliefTexture'),
     resolution: locations('u_resolution'),
     shift: locations('u_shift'),
+    invZoom: locations('u_invZoom'),
+    centerLatitude: locations('u_centerLatitude'),
+    sunOffset: locations('u_sunOffset'),
     sinDeclination: locations('u_sinDeclination'),
     cosDeclination: locations('u_cosDeclination'),
     blend: locations('u_blend'),
@@ -230,7 +240,7 @@ export class EarthRenderer {
     return target < 0 ? gpu.widths.length - 1 : target;
   }
 
-  private renderGpu(date: Date, blend: number, brightness: number, lights: boolean, relief: boolean) {
+  private renderGpu(date: Date, view: MapView, blend: number, brightness: number, lights: boolean, relief: boolean) {
     const gpu = this.gpu!;
     const { gl } = gpu;
     const sun = solarPosition(date);
@@ -247,7 +257,10 @@ export class EarthRenderer {
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, relief ? this.currentGpuTextures[3] : gpu.placeholder);
     gl.uniform1i(gpu.reliefTexture, 3);
-    gl.uniform1f(gpu.shift, sun.longitude / 360);
+    gl.uniform1f(gpu.shift, view.longitude / 360);
+    gl.uniform1f(gpu.invZoom, 1 / view.zoom);
+    gl.uniform1f(gpu.centerLatitude, view.latitude / 180);
+    gl.uniform1f(gpu.sunOffset, (view.longitude - sun.longitude) * RAD);
     gl.uniform1f(gpu.sinDeclination, Math.sin(sun.latitude * RAD));
     gl.uniform1f(gpu.cosDeclination, Math.cos(sun.latitude * RAD));
     gl.uniform1f(gpu.blend, blend);
@@ -284,7 +297,7 @@ export class EarthRenderer {
   private currentGpuTextures: WebGLTexture[] = [];
 
   private async drawGpu(
-    date: Date, lights: boolean, brightness: number, oceanRelief: boolean, generation: number,
+    date: Date, view: MapView, lights: boolean, brightness: number, oceanRelief: boolean, generation: number,
   ): Promise<boolean> {
     const blend = seasonalBlend(date);
     const loaded = await Promise.all([
@@ -300,7 +313,7 @@ export class EarthRenderer {
     if (!loaded || generation !== this.generation) return false;
     const [first, second, night, relief] = loaded;
     this.currentGpuTextures = [first, second, night, relief];
-    this.renderGpu(date, blend.mix, brightness, lights, oceanRelief);
+    this.renderGpu(date, view, blend.mix, brightness, lights, oceanRelief);
     for (const [key, task] of this.gpuTextures) {
       if (key > 0 && key !== blend.first && key !== blend.second) {
         this.gpuTextures.delete(key);
@@ -351,9 +364,9 @@ export class EarthRenderer {
     return this.oceanRelief;
   }
 
-  async draw(date: Date, lights: boolean, brightness: number, oceanRelief = true): Promise<boolean> {
+  async draw(date: Date, view: MapView, lights: boolean, brightness: number, oceanRelief = true): Promise<boolean> {
     const generation = ++this.generation;
-    if (this.gpu) return this.drawGpu(date, lights, brightness, oceanRelief, generation);
+    if (this.gpu) return this.drawGpu(date, view, lights, brightness, oceanRelief, generation);
     const blend = seasonalBlend(date);
     const loaded = await Promise.all([
       this.texture(blend.first), this.texture(blend.second), lights ? this.texture(0) : null,
@@ -371,13 +384,15 @@ export class EarthRenderer {
     const sun = solarPosition(date);
     const sinDec = Math.sin(sun.latitude * RAD);
     const cosDec = Math.cos(sun.latitude * RAD);
-    const lonCos = Float64Array.from(longitudes, Math.cos);
+    const sunOffset = (view.longitude - sun.longitude) * RAD;
+    const lonCos = Float64Array.from(longitudes, (longitude) => Math.cos(longitude / view.zoom + sunOffset));
     const textureX0 = new Int32Array(WIDTH);
     const textureX1 = new Int32Array(WIDTH);
     const textureMix = new Float32Array(WIDTH);
-    const textureShift = sun.longitude * WIDTH / 360;
+    const textureShift = (0.5 + view.longitude / 360) * WIDTH - 0.5;
     for (let x = 0; x < WIDTH; x++) {
-      const sourceX = ((x + textureShift) % WIDTH + WIDTH) % WIDTH;
+      const sample = (x + 0.5 - WIDTH / 2) / view.zoom + textureShift;
+      const sourceX = ((sample % WIDTH) + WIDTH) % WIDTH;
       textureX0[x] = Math.floor(sourceX);
       textureX1[x] = (textureX0[x] + 1) % WIDTH;
       textureMix[x] = sourceX - textureX0[x];
@@ -385,12 +400,15 @@ export class EarthRenderer {
     const frame = this.frame!;
     const output = frame.data;
     for (let y = 0; y < HEIGHT; y++) {
-      const a = latSin[y] * sinDec;
-      const b = latCos[y] * cosDec;
+      const textureRow = 0.5 - view.latitude / 180 + ((y + 0.5) / HEIGHT - 0.5) / view.zoom;
+      const sourceY = Math.min(HEIGHT - 1, Math.max(0, Math.floor(textureRow * HEIGHT)));
+      const latitude = (0.5 - textureRow) * Math.PI;
+      const a = (view.zoom === 1 ? latSin[y] : Math.sin(latitude)) * sinDec;
+      const b = (view.zoom === 1 ? latCos[y] : Math.cos(latitude)) * cosDec;
       for (let x = 0; x < WIDTH; x++) {
         const index = (y * WIDTH + x) * 4;
-        const source = (y * WIDTH + textureX0[x]) * 4;
-        const nextSource = (y * WIDTH + textureX1[x]) * 4;
+        const source = (sourceY * WIDTH + textureX0[x]) * 4;
+        const nextSource = (sourceY * WIDTH + textureX1[x]) * 4;
         const reliefMix = relief
           ? (relief[source + 3] * (1 - textureMix[x]) + relief[nextSource + 3] * textureMix[x]) / 255
           : 0;
@@ -403,10 +421,10 @@ export class EarthRenderer {
         const surfaceLight = brightness + (1 - brightness) * daylight;
         const shallowMix = Math.min(1, depth * 4);
         const deepMix = Math.max(0, (depth - 0.25) / 0.75);
-        const west = relief ? relief[(y * WIDTH + (textureX0[x] + WIDTH - 1) % WIDTH) * 4] / 255 : 0;
-        const east = relief ? relief[(y * WIDTH + (textureX0[x] + 1) % WIDTH) * 4] / 255 : 0;
-        const north = relief ? relief[(Math.max(0, y - 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
-        const south = relief ? relief[(Math.min(HEIGHT - 1, y + 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
+        const west = relief ? relief[(sourceY * WIDTH + (textureX0[x] + WIDTH - 1) % WIDTH) * 4] / 255 : 0;
+        const east = relief ? relief[(sourceY * WIDTH + (textureX0[x] + 1) % WIDTH) * 4] / 255 : 0;
+        const north = relief ? relief[(Math.max(0, sourceY - 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
+        const south = relief ? relief[(Math.min(HEIGHT - 1, sourceY + 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
         const reliefShade = Math.max(0.86, Math.min(1.08, 0.96 + (west - east + south - north) * 0.18));
         for (let channel = 0; channel < 3; channel++) {
           const firstColor = first[source + channel] * (1 - textureMix[x]) + first[nextSource + channel] * textureMix[x];

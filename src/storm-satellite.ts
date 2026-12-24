@@ -1,6 +1,6 @@
 import { element } from './dom';
 import { DISK_SIZE, goesRegion, projectGoesFrame, REGION_DEGREES, selectGoesSatellite, type GoesSatellite } from './goes';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
 import type { Storm } from './storm-feed';
 
 const NOAA = 'https://cdn.star.nesdis.noaa.gov';
@@ -38,7 +38,7 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
   let timer: ReturnType<typeof setInterval> | undefined;
   let request: AbortController | undefined;
   let region: { north: number; west: number } | undefined;
-  let centerLongitude = 0;
+  let view = WORLD_VIEW;
   let mapWidth = 0;
   let userPaused = false;
 
@@ -61,13 +61,14 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
       image.height = size / 2;
     }
     const { width, height } = image;
-    const left = mapFractionAtLongitude(region.west, centerLongitude) * width;
-    const top = (90 - region.north) * height / 180;
-    const patchWidth = REGION_DEGREES * width / 360;
-    const patchHeight = REGION_DEGREES * height / 180;
+    const { x, y } = mapPosition(view, region.west, region.north);
+    const top = y * height;
+    const worldWidth = width * view.zoom;
+    const patchWidth = REGION_DEGREES * worldWidth / 360;
+    const patchHeight = REGION_DEGREES * height * view.zoom / 180;
     context.clearRect(0, 0, width, height);
-    for (const x of [left - width, left]) {
-      if (x + patchWidth > 0) context.drawImage(frames[index].image, x, top, patchWidth, patchHeight);
+    for (const left of [x * width - worldWidth, x * width, x * width + worldWidth]) {
+      if (left + patchWidth > 0 && left < width) context.drawImage(frames[index].image, left, top, patchWidth, patchHeight);
     }
   }
 
@@ -170,8 +171,8 @@ export function initStormSatellite(showOnMap: () => void, closeLoop: () => void)
     refresh() {
       if (storm && !document.hidden && (!frames.length || Date.now() - frames[frames.length - 1].time >= 40 * 60_000)) void load();
     },
-    draw(longitude: number, width: number) {
-      centerLongitude = longitude;
+    draw(next: MapView, width: number) {
+      view = next;
       mapWidth = width;
       drawFrame();
     },

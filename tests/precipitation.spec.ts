@@ -34,7 +34,8 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
         </DimensionDomain></Domains>` });
     }
     tiles.add(path);
-    return route.fulfill({ contentType: 'image/png', body: Buffer.from(path.endsWith('/2/4.png') ? png[0] : png[1], 'base64') });
+    const marked = path.endsWith('/2/4.png') || path.endsWith('/1/2.png');
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from(marked ? png[0] : png[1], 'base64') });
   });
 
   await page.goto('./');
@@ -62,6 +63,17 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
     return fractions.map(([x, y]) =>
       ctx.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data[3]);
   }, points)).toEqual([255, 0, 0, 0]);
+
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the world map');
+  await page.keyboard.down('Control');
+  await page.mouse.dblclick(box.x + mapFractionAtLongitude(11, center) * box.width, box.y + (101 / 180) * box.height);
+  await page.keyboard.up('Control');
+  const centerAlpha = () => canvas.evaluate((layer: HTMLCanvasElement) =>
+    layer.getContext('2d')!.getImageData(layer.width / 2, layer.height / 2, 1, 1).data[3]);
+  await expect.poll(centerAlpha).toBe(255);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(centerAlpha).toBe(0);
 
   const play = page.getByRole('button', { name: 'Play recent rain and snow' });
   await expect(play).toBeVisible();

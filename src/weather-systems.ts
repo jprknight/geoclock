@@ -1,6 +1,6 @@
 import { element } from './dom';
 import { GFS_CYCLE_MS, loadGfsAnalysis } from './gfs-feed';
-import { mapFractionAtLongitude } from './solar';
+import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
 import { MAX_SYSTEMS_PER_HEMISPHERE, type Offset, type WeatherAnalysis, type WeatherLow } from './weather-analysis';
 import { GRID_HEIGHT, GRID_WIDTH } from './gfs-grib';
 import { decodeWind, WIND_LEGEND, windColor } from './weather-wind';
@@ -44,24 +44,29 @@ function readCache(): WeatherAnalysis | undefined {
 }
 
 function paint(context: CanvasRenderingContext2D, analysis: WeatherAnalysis, wind: HTMLCanvasElement,
-  longitude: number, width: number, height: number, scale: number) {
+  view: MapView, width: number, height: number, scale: number) {
   context.save();
-  const origin = mapFractionAtLongitude(0, longitude) * width;
-  for (const offset of [-width, 0, width]) {
-    const left = origin + offset;
+  const origin = mapPosition(view, 0, 90);
+  const worldWidth = width * view.zoom;
+  const worldHeight = height * view.zoom;
+  const top = origin.y * height;
+  for (const offset of [-worldWidth, 0, worldWidth]) {
+    const left = origin.x * width + offset;
+    if (left >= width || left + worldWidth <= 0) continue;
     context.save();
     context.beginPath();
-    context.rect(left, 0, width, height);
+    context.rect(left, top, worldWidth, worldHeight);
     context.clip();
-    context.drawImage(wind, left - width / GRID_WIDTH / WIND_SCALE / 2, -height / 180 / WIND_SCALE / 2,
-      width + width / GRID_WIDTH / WIND_SCALE, height + height / 180 / WIND_SCALE);
+    context.drawImage(wind, left - worldWidth / GRID_WIDTH / WIND_SCALE / 2, top - worldHeight / 180 / WIND_SCALE / 2,
+      worldWidth + worldWidth / GRID_WIDTH / WIND_SCALE, worldHeight + worldHeight / 180 / WIND_SCALE);
     context.restore();
   }
   context.textBaseline = 'middle';
   for (const low of analysis.lows) {
-    const center = mapFractionAtLongitude(low.longitude, longitude) * width;
-    const y = (90 - low.latitude) * height / 180;
-    for (const offset of [-width, 0, width]) {
+    const projected = mapPosition(view, low.longitude, low.latitude);
+    const center = projected.x * width;
+    const y = projected.y * height;
+    for (const offset of [-worldWidth, 0, worldWidth]) {
       const x = center + offset;
       context.font = `700 ${12 * scale}px sans-serif`;
       context.fillStyle = '#c9f3ff';
@@ -99,7 +104,7 @@ export function initWeatherSystems() {
   let cacheError = '';
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let longitude = 0;
+  let view = WORLD_VIEW;
   let renderWidth = 0;
 
   function prepareWind(encoded: string) {
@@ -152,7 +157,7 @@ export function initWeatherSystems() {
     }
     context.clearRect(0, 0, width, height);
     const cssWidth = canvas.clientWidth || width;
-    paint(context, current, windCanvas, longitude, width, height, width / cssWidth);
+    paint(context, current, windCanvas, view, width, height, width / cssWidth);
   }
 
   function cancel() {
@@ -224,8 +229,8 @@ export function initWeatherSystems() {
       updateStatus();
       if (value) { render(); void refresh(); }
     },
-    draw(centerLongitude: number, earthWidth: number) {
-      longitude = centerLongitude;
+    draw(next: MapView, earthWidth: number) {
+      view = next;
       renderWidth = earthWidth;
       updateStatus();
       render();

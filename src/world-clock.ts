@@ -1,5 +1,5 @@
 import { element } from './dom';
-import { longitudeAtMapFraction } from './solar';
+import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
 
 export interface TimezoneCity {
   latitude: number;
@@ -42,7 +42,7 @@ export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, 
   let lastSecond = NaN;
 
   let currentTime = new Date();
-  let centerLongitude = 0;
+  let view = WORLD_VIEW;
   let activeCity: { city: TimezoneCity; formats: ReturnType<typeof cityFormats> } | undefined;
   const refreshTooltip = () => {
     if (!activeCity) return;
@@ -76,8 +76,7 @@ export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, 
     const bounds = map.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
-    const latitude = 90 - y / bounds.height * 180;
-    const longitude = longitudeAtMapFraction(x / bounds.width, centerLongitude);
+    const { latitude, longitude } = mapCoordinates(view, x / bounds.width, y / bounds.height);
     const timeZone = lookupZone(latitude, longitude);
     if (!timeZone) {
       hideTooltip();
@@ -134,7 +133,7 @@ export function initWorldClock(map: HTMLElement, lookupZone: (latitude: number, 
   return {
     showCity: displayCity,
     hideTooltip,
-    setCenterLongitude(longitude: number) { centerLongitude = longitude; },
+    setMapView(next: MapView) { view = next; },
     update(date: Date) {
       const second = Math.floor(date.getTime() / 1000);
       if (second === lastSecond) return;
