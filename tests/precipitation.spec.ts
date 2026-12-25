@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
 import { blueMarbleTiles, mockIss } from './fixtures';
-import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
+import { florida, northAmerica, snap, unitedStates, zoomOut } from './geographic-helpers';
 
 const NOW = new Date('2026-12-24T01:30:00Z');
 const FRAME = '2026-12-23T19:30:00Z';
 const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
 const NOAA = 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer';
+const CANADA = 'https://geo.weather.gc.ca/geomet';
 
 test('precipitation is opt-in, plays recent frames, and keeps only the latest for offline reload', async ({ page, context }) => {
   await page.clock.setFixedTime(NOW);
@@ -88,14 +89,13 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
       ctx.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data[3]);
   }, points)).toEqual([255, 0, 0, 0]);
 
-  await page.keyboard.down('Control');
-  await page.mouse.dblclick(box.x + mapFractionAtLongitude(14.5, center) * box.width, box.y + (101 / 180) * box.height);
-  await page.keyboard.up('Control');
+  await page.mouse.move(box.x + mapFractionAtLongitude(14.5, center) * box.width, box.y + (101 / 180) * box.height);
+  await page.mouse.wheel(0, -120);
   const selectedPoint = mapPosition(regionView(14.5, 1, 2.4), 14.5, -11);
   const selectedAlpha = () => canvas.evaluate((layer: HTMLCanvasElement, point) =>
     layer.getContext('2d')!.getImageData(Math.floor(layer.width * point.x), Math.floor(layer.height * point.y), 1, 1).data[3], selectedPoint);
   await expect.poll(selectedAlpha).toBe(255);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await zoomOut(page);
   await expect.poll(selectedAlpha).toBe(0);
 
   const play = page.getByRole('button', { name: 'Play recent rain and snow' });
@@ -144,6 +144,7 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
     tile.width = tile.height = 512;
     return tile.toDataURL().split(',')[1];
   });
+
   await page.route(`${GIBS}/**`, (route) => route.request().url().endsWith('.xml')
     ? route.fulfill({ contentType: 'application/xml', body: `<Domains><DimensionDomain><Domain>${FRAME}</Domain></DimensionDomain></Domains>` })
     : route.fulfill({ contentType: 'image/png', body: Buffer.from(blank, 'base64') }));
@@ -190,14 +191,14 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
   mapPosition(view, echo.lon, echo.lat));
 
   await page.getByRole('radio', { name: 'Precipitation' }).check();
-  await expect(badge).toHaveText('NOAA radar: 2026-12-24 01:24 UTC');
+  await expect(badge).toHaveText('NOAA radar scan: 2026-12-24 01:24 UTC');
   await expect(radar).toBeVisible();
   await expect(imerg).toBeHidden();
   await expect.poll(() => echoAt(unitedStates)).toEqual([94, 173, 207, 255]);
 
   await snap(page, unitedStates, echo.lon, echo.lat, 'Florida, United States of America');
   await expect.poll(() => exports.length).toBe(2);
-  await expect(badge).toHaveText('NOAA radar: 2026-12-24 01:24 UTC');
+  await expect(badge).toHaveText('NOAA radar scan: 2026-12-24 01:24 UTC');
   await expect.poll(() => echoAt(florida)).toEqual([94, 173, 207, 255]);
   expect(queries.every((where) => where.includes('CONUS'))).toBe(true);
   expect(exports[1].center).toBeCloseTo(florida.longitude, 2);
@@ -206,14 +207,87 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
 
   scanTime = scan - 40 * 60_000;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(badge).toHaveText('NOAA radar unavailable · NASA IMERG: 2026-12-23 19:30 UTC');
+  await expect(badge).toHaveText('NOAA radar unavailable · NASA IMERG estimate: 2026-12-23 19:30 UTC');
   await expect(imerg).toBeVisible();
   await expect(radar).toBeHidden();
   expect(exports).toHaveLength(2);
 
+  const beforeZoomOut = queries.length;
+  await zoomOut(page);
+  await expect.poll(() => queries.length).toBeGreaterThan(beforeZoomOut);
+  await expect(badge).toContainText('NOAA radar unavailable');
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the country map');
+  await page.mouse.move(box.x + box.width * .4, box.y + box.height * .2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .4, box.y + box.height * .85, { steps: 4 });
+  await page.mouse.up();
+  await expect(badge).toHaveText('NASA IMERG estimate: 2026-12-23 19:30 UTC');
+
   await page.keyboard.press('Escape');
-  await expect(badge).toHaveText('NASA IMERG: 2026-12-23 19:30 UTC');
+  await expect(badge).toHaveText('NASA IMERG estimate: 2026-12-23 19:30 UTC');
   const catalogRequests = queries.length;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(queries).toHaveLength(catalogRequests);
+});
+
+test('Canadian radar uses a timestamp-locked precipitation type and falls back when stale', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    weatherOverlay: 'none', lights: false, autoHide: false, brightness: 0.1, cities: false, iss: false,
+  })));
+  const png = await page.evaluate(() => {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 512;
+    return tile.toDataURL().split(',')[1];
+  });
+  await page.route(`${GIBS}/**`, (route) => route.request().url().endsWith('.xml')
+    ? route.fulfill({ contentType: 'application/xml', body: `<Domains><DimensionDomain><Domain>${FRAME}</Domain></DimensionDomain></Domains>` })
+    : route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') }));
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
+  let time = '2026-12-24T01:24:00Z';
+  const maps: URL[] = [];
+  await page.route(`${CANADA}?**`, async (route) => {
+    const url = new URL(route.request().url());
+    const request = url.searchParams.get('request');
+    if (request === 'GetCapabilities') {
+      return route.fulfill({ contentType: 'text/xml', body: `<WMS_Capabilities xmlns="http://www.opengis.net/wms"><Capability><Layer>
+        <Layer><Name>Radar_1km_SfcPrecipType</Name><Dimension name="time" default="${time}">${time}</Dimension></Layer>
+        </Layer></Capability></WMS_Capabilities>` });
+    }
+    if (request === 'GetMap') {
+      maps.push(url);
+      const body = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280; canvas.height = 640;
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = '#00ff00'; context.fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL().split(',')[1];
+      });
+      return route.fulfill({ contentType: 'image/png', body: Buffer.from(body, 'base64') });
+    }
+    return route.fulfill({ status: 404 });
+  });
+
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(NOW).longitude, latitude: 0, zoom: 1 }, -110, 55, 'North America');
+  await snap(page, northAmerica, -110, 55, 'Canada');
+  await page.getByRole('radio', { name: 'Precipitation' }).check();
+  const badge = page.locator('#precipitation-observation');
+  await expect(badge).toHaveText('ECCC radar + model: 2026-12-24 01:24 UTC');
+  await expect(page.locator('#canada-radar-legend')).toBeVisible();
+  await expect(page.locator('#precipitation-legend')).toBeHidden();
+  expect(maps).toHaveLength(1);
+  expect(maps[0].searchParams.get('time')).toBe(time);
+  expect(maps[0].searchParams.get('srs')).toBe('EPSG:4326');
+  await expect.poll(() => page.locator('#precipitation-layer').evaluate((canvas: HTMLCanvasElement) =>
+    Array.from(canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data))).toEqual([0, 255, 0, 255]);
+
+  time = '2026-12-24T00:00:00Z';
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(badge).toHaveText('ECCC radar unavailable · NASA IMERG estimate: 2026-12-23 19:30 UTC');
+  await expect(page.locator('#canada-radar-legend')).toBeHidden();
+  await expect(page.locator('#precipitation-legend')).toBeVisible();
+  expect(maps).toHaveLength(1);
 });

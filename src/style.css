@@ -26,7 +26,8 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #map-stage { position: relative; isolation: isolate; container-type: inline-size; width: 100%; aspect-ratio: 2; overflow: hidden; background: #070b15; }
 #earth { display: block; width: 100%; height: 100%; cursor: crosshair; }
 #earth, .city-marker, #storm-image-details { touch-action: none; }
-.region-view #earth { cursor: zoom-out; }
+.region-view #earth { cursor: crosshair; }
+.region-view #earth.panning { cursor: grabbing; }
 #map-detail-layer, #weather-layer, #precipitation-layer, #storm-satellite-image { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #precipitation-layer { background: #070b154d; }
 #weather-info { position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; justify-items: start; gap: 3px; max-width: min(340px, calc(50% - 12px)); pointer-events: none; }
@@ -52,6 +53,8 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .precipitation-scale span:nth-child(3) { left: var(--rate-ten); }
 .precipitation-unit { grid-column: 1 / -1; color: #b7cad3; }
 #radar-legend { width: 142px; max-width: 100%; }
+#canada-radar-legend { max-width: 100%; padding: 4px 6px; border-radius: 4px; background: #080e18e6; font-size: 10px; pointer-events: auto; }
+#canada-radar-legend-image { display: block; width: 150px; max-width: 100%; height: auto; }
 .radar-ramp { background: linear-gradient(to right, #4666a4, #5eadcf, #56cab0, #1ca018, #ffef00, #f9a00e, #f90000, #c71585); }
 .radar-strength { display: flex; justify-content: space-between; color: #b7cad3; }
 #date-line, #country-borders { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }

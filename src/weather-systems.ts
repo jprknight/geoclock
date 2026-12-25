@@ -133,7 +133,7 @@ export function initWeatherSystems() {
       : current ? `NOAA GFS analysis: ${analysisStatus}`
         : offline ? 'Weather systems unavailable offline; no saved analysis.'
           : refreshError ? 'NOAA GFS analysis unavailable; retrying.' : 'Checking NOAA GFS analysis…';
-    const badgeText = enabled && current ? `GFS: ${analysisStatus}` : message;
+    const badgeText = enabled && current ? `GFS model analysis: ${analysisStatus}` : message;
     const details = enabled && current?.lows.length
       ? ` · ${current.lows.length} selected ${current.lows.length === 1 ? 'low' : 'lows'}` : '';
     const description = message + details + (enabled && cacheError ? ` · ${cacheError}` : '');

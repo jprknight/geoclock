@@ -13,6 +13,11 @@ export function regionView(longitude: number, latitude: number, zoom: number): M
   return { longitude, latitude: Math.max(-limit, Math.min(limit, latitude)), zoom };
 }
 
+export function panView(view: MapView, dx: number, dy: number): MapView {
+  const longitude = ((view.longitude - dx * 360 / view.zoom + 540) % 360 + 360) % 360 - 180;
+  return regionView(longitude, view.latitude + dy * 180 / view.zoom, view.zoom);
+}
+
 export function mapCoordinates(view: MapView, x: number, y: number) {
   return {
     longitude: longitudeAtMapFraction(0.5 + (x - 0.5) / view.zoom, view.longitude),

@@ -1,6 +1,7 @@
 import { element } from './dom';
 import { mapPosition, WORLD_VIEW, type MapView } from './map-view';
-import { initPrecipitationRadar } from './precipitation-radar';
+import { initPrecipitationRadar, radarSector } from './precipitation-radar';
+import { canadaRadarAvailable, initCanadaRadar } from './precipitation-canada';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
 const LAYER = 'IMERG_Precipitation_Rate_30min/default';
@@ -100,6 +101,8 @@ export function initPrecipitation() {
   const badge = element('precipitation-observation');
   const legend = element('precipitation-legend');
   const radarLegend = element('radar-legend');
+  const canadaLegend = element('canada-radar-legend');
+  const canadaLegendImage = element<HTMLImageElement>('canada-radar-legend-image');
   const loopButton = element<HTMLButtonElement>('precipitation-loop');
   const loopStatus = element('precipitation-loop-status');
   const context = canvas.getContext('2d');
@@ -116,8 +119,13 @@ export function initPrecipitation() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let view = WORLD_VIEW, renderWidth = 0;
   let radarView: MapView | undefined;
+  let canadaView: MapView | undefined;
   const radar = initPrecipitationRadar(() => {
-    if (loop && radar.current()) stopLoop();
+    if (loop && (radar.current() || canadaRadar.current())) stopLoop();
+    else render();
+  });
+  const canadaRadar = initCanadaRadar(() => {
+    if (loop && (radar.current() || canadaRadar.current())) stopLoop();
     else render();
   });
 
@@ -132,22 +140,27 @@ export function initPrecipitation() {
       history = [];
     }
     const offline = !navigator.onLine;
-    const localRadar = enabled && radar.current();
+    const noaaRadar = enabled && radar.current();
+    const ecccRadar = enabled && canadaRadar.current();
+    const localRadar = noaaRadar || ecccRadar;
     const visible = enabled && !localRadar && (playbackFrame ?? current);
     const stale = Boolean(visible && (offline || failed || Date.now() - visible.time >= STALE_AGE));
     const imergText = visible
-      ? `NASA IMERG: ${utc(visible.time).slice(0, 16).replace('T', ' ')} UTC${stale ? ' · Stale' : ''}${offline ? ' · Offline' : failed ? ' · Refresh failed' : ''}`
+      ? `NASA IMERG estimate: ${utc(visible.time).slice(0, 16).replace('T', ' ')} UTC${stale ? ' · Stale' : ''}${offline ? ' · Offline' : failed ? ' · Refresh failed' : ''}`
       : restoring ? 'Checking saved precipitation...' : offline ? 'Precipitation unavailable offline.' : failed ? 'NASA IMERG unavailable; retrying.' : 'Loading NASA IMERG precipitation...';
-    const fallback = !localRadar && radar.fallback();
-    const text = localRadar ? `NOAA radar: ${utc(localRadar.time).slice(0, 16).replace('T', ' ')} UTC`
+    const fallback = !localRadar && (radar.fallback() || canadaRadar.fallback());
+    const text = localRadar ? `${ecccRadar ? 'ECCC radar + model' : 'NOAA radar scan'}: ${utc(localRadar.time).slice(0, 16).replace('T', ' ')} UTC`
       : fallback ? `${fallback} · ${imergText}` : imergText;
     if (enabled && badge.textContent !== text) badge.textContent = text;
     badge.hidden = !enabled;
     badge.dataset.stale = String(stale);
     legend.hidden = !visible;
-    radarLegend.hidden = !localRadar;
+    radarLegend.hidden = !noaaRadar;
+    canadaLegend.hidden = !ecccRadar;
+    if (ecccRadar && !canadaLegendImage.src) canadaLegendImage.src = 'https://geo.weather.gc.ca/geomet?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=Radar_1km_SfcPrecipType&format=image%2Fpng&STYLE=SfcPrecipType_Dis';
     canvas.hidden = !localRadar && !visible;
-    const canvasLabel = localRadar ? 'NOAA weather radar reflectivity' : 'NASA IMERG satellite-estimated precipitation over land and oceans';
+    const canvasLabel = ecccRadar ? 'ECCC radar and model estimated precipitation type; gaps may be outside coverage'
+      : noaaRadar ? 'NOAA weather radar reflectivity' : 'NASA IMERG satellite-estimated precipitation over land and oceans';
     if (canvas.getAttribute('aria-label') !== canvasLabel) canvas.setAttribute('aria-label', canvasLabel);
     loopButton.hidden = !visible || offline || (!loop && !history.length);
     loopStatus.hidden = !enabled || Boolean(localRadar) || !loopStatus.textContent;
@@ -186,7 +199,7 @@ export function initPrecipitation() {
   }
 
   async function startLoop() {
-    if (!enabled || document.hidden || !navigator.onLine || !current || !history.length || radar.current()) return;
+    if (!enabled || document.hidden || !navigator.onLine || !current || !history.length || radar.current() || canadaRadar.current()) return;
     const controller = new AbortController();
     loop = controller;
     loopButton.textContent = 'Stop precipitation playback';
@@ -288,14 +301,17 @@ export function initPrecipitation() {
     setEnabled(value: boolean) {
       enabled = value;
       radar.setView(enabled ? radarView : undefined);
+      canadaRadar.setView(enabled ? canadaView : undefined);
       if (!value) cancel();
       else { render(); void enable(); }
     },
     draw(next: MapView, earthWidth: number, countryCode?: string) {
       view = next;
       renderWidth = earthWidth;
-      radarView = countryCode === 'USA' ? view : undefined;
+      radarView = countryCode === 'USA' && radarSector(view) ? view : undefined;
+      canadaView = countryCode === 'CAN' && canadaRadarAvailable(view) ? view : undefined;
       radar.setView(enabled ? radarView : undefined);
+      canadaRadar.setView(enabled ? canadaView : undefined);
       if (enabled) render();
     },
   };
