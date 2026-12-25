@@ -15,6 +15,10 @@ import { initIssLayer } from './iss';
 import { initWeatherSystems } from './weather-systems';
 import { initPrecipitation } from './precipitation';
 import { initMapDetail } from './map-detail';
+import { initLocalStorage, localEdition } from './local-storage';
+import { initLocalUpdates } from './local-updates';
+import { initLocalPacks } from './local-packs';
+import { initLocalRegions } from './local-regions';
 
 type WeatherOverlay = 'none' | 'wind' | 'storms' | 'precipitation';
 interface Settings { lights: boolean; estimatedLights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; weatherOverlay: WeatherOverlay }
@@ -259,7 +263,10 @@ element('fullscreen').onclick = async () => {
   }
 };
 document.addEventListener('fullscreenchange', () => {
-  element('fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  const label = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  element('fullscreen').setAttribute('aria-label', label);
+  element('fullscreen').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+  element('fullscreen').title = `${label} (F)`;
 });
 function positionAt(event: { clientX: number; clientY: number }, view: MapView) {
   const rect = canvas.getBoundingClientRect();
@@ -400,7 +407,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat
-    || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
+    || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement
     || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
   const shortcut: Record<string, string> = { l: 'lights-toggle', f: 'fullscreen', '?': 'about-toggle' };
   const key = event.key.toLowerCase();
@@ -419,11 +426,23 @@ document.addEventListener('focusout', wake);
 
 let offlineReady = false;
 function connectionStatus() {
-  element('connection').textContent = `${navigator.onLine ? 'Online' : 'Offline'} · ${offlineReady ? 'Offline ready' : import.meta.env.DEV ? 'Offline cache in production build only' : 'Offline cache not ready'}`;
+  const offlineStatus = localEdition ? 'Local app available offline'
+    : offlineReady ? 'Offline ready' : import.meta.env.DEV ? 'Offline cache in production build only' : 'Offline cache not ready';
+  element('connection').textContent = `${navigator.onLine ? 'Online' : 'Offline'} · ${offlineStatus}`;
 }
 window.addEventListener('online', () => { connectionStatus(); void draw(); });
 window.addEventListener('offline', connectionStatus);
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && localEdition) {
+  const scope = new URL(import.meta.env.BASE_URL, location.href).href;
+  navigator.serviceWorker.getRegistration(scope).then(async (registration) => {
+    if (registration?.scope === scope && !await registration.unregister()) {
+      throw new Error('The previous offline worker could not be unregistered.');
+    }
+  }).catch((cause: unknown) => {
+    console.warn('Could not remove the previous local offline worker.', cause);
+    notify('Could not remove the previous offline cache worker. Reload to try again.');
+  });
+} else if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const serviceWorker = navigator.serviceWorker;
   const update = element('app-update');
   const apply = element<HTMLButtonElement>('app-update-apply');
@@ -484,6 +503,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 connectionStatus();
+initLocalStorage(notify);
+initLocalUpdates(notify);
+initLocalPacks();
+initLocalRegions(() => renderedFrame?.view);
 updateSettingsUI();
 updateTime();
 cities.setEnabled(settings.cities);

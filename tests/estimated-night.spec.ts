@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { estimatedPlan } from '../src/estimated-night';
 import { mapPosition } from '../src/map-view';
 import { solarPosition } from '../src/solar';
-import { blueMarbleTiles, nightLightTiles } from './fixtures';
+import { blueMarbleTiles, closeSettings, nightLightTiles, openSettings } from './fixtures';
 import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 const source = 'https://data.source.coop/mindearth/supr-ntl/supr-ntl-world.zarr/';
@@ -119,9 +119,11 @@ test('modeled lights are opt-in, distinguish no data from darkness, and survive 
   expect(estimated[1]).toBeGreaterThan(estimated[2] + 60);
   expect((await pixel(missing))[0]).toBeGreaterThan(220);
 
+  await openSettings(page);
   await page.locator('#lights-toggle').uncheck();
   await expect.poll(async () => (await pixel(missing))[0]).toBe(0);
   await page.locator('#lights-toggle').check();
+  await closeSettings(page);
   await expect(page.locator('#map-detail-status')).toContainText('Estimated night lights: MindEarth 2025');
   const nightRequests = requests;
   await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));

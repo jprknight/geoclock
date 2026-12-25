@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockIss } from './fixtures';
+import { closeSettings, mockIss, openSettings } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await mockIss(page);
@@ -15,14 +15,15 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'GeoClock', exact: true })).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#error')).toBeHidden();
-  await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
-  for (const name of ['ISS', 'Lights', 'Cities']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
   await expect(page.locator('#city-markers .city-dot:visible')).toHaveCount(47);
   await expect(page.locator('#connection')).toBeHidden();
   await expect(page.locator('.provenance')).toBeHidden();
   await expect(page.locator('#storm-status')).toBeHidden();
-  await expect(page.getByRole('navigation', { name: 'Map controls' }))
-    .toHaveText('Fullscreen About');
+  await expect(page.getByRole('navigation', { name: 'Map controls' }).getByRole('button')).toHaveCount(2);
+  await openSettings(page);
+  await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
+  for (const name of ['ISS', 'Lights', 'Cities']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
+  await closeSettings(page);
   await expect(page.locator('#solar-summary')).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveCount(0);
   await expect(page.locator('#utc-time')).toContainText('UTC');
@@ -63,7 +64,7 @@ test('live map controls, settings, and mobile layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('#earth')).toBeInViewport();
-  await expect(page.getByRole('group', { name: 'Map layers' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
   expect(errors).toEqual([]);
 });
 
@@ -75,10 +76,23 @@ test('a saved Clouds selection becomes None without resetting display preference
   });
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
+  await openSettings(page);
   await expect(page.getByRole('radio', { name: 'None', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Clouds', exact: true })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: 'Lights', exact: true })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Cities', exact: true })).not.toBeChecked();
+});
+
+test('presentation control reports when fullscreen is denied', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('Permission denied'));
+  });
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  const button = page.getByRole('button', { name: 'Fullscreen', exact: true });
+  await button.click();
+  await expect(page.locator('#notice')).toHaveText('Fullscreen was not allowed by this browser.');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('renderer selects a supported adaptive profile up to 4K', async ({ page }) => {
@@ -155,7 +169,9 @@ test('WebGL night lights stay bright without lighting the day side', async ({ pa
     });
   });
   const [nightOn, dayOn] = await sample();
+  await openSettings(page);
   await page.locator('#lights-toggle').click();
+  await closeSettings(page);
   await expect.poll(async () => nightOn - (await sample())[0]).toBeGreaterThan(200);
   expect((await sample())[1]).toBe(dayOn);
 });
@@ -254,14 +270,14 @@ test.describe('network recovery without an offline cache', () => {
   });
 });
 
-test('the complete 2:1 map fills available space and centers the controls in the clock row when they fit', async ({ page }) => {
+test('the complete 2:1 map fills available space with controls at the top right', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  for (const { minMapWidth, sharedRow, ...viewport } of [
-    { width: 1440, height: 900, minMapWidth: 1430, sharedRow: true },
-    { width: 1920, height: 1080, minMapWidth: 1900, sharedRow: true },
-    { width: 2560, height: 1080, minMapWidth: 2040, sharedRow: true },
-    { width: 866, height: 600, minMapWidth: 860, sharedRow: true },
+  for (const { minMapWidth, ...viewport } of [
+    { width: 1440, height: 900, minMapWidth: 1430 },
+    { width: 1920, height: 1080, minMapWidth: 1900 },
+    { width: 2560, height: 1080, minMapWidth: 2040 },
+    { width: 866, height: 600, minMapWidth: 860 },
     { width: 390, height: 844, minMapWidth: 380 },
     { width: 844, height: 390, minMapWidth: 660 },
     { width: 667, height: 375, minMapWidth: 630 },
@@ -292,18 +308,14 @@ test('the complete 2:1 map fills available space and centers the controls in the
       expect(frame.y + frame.height).toBeLessThanOrEqual(viewport.height);
       expect(controls.x).toBeGreaterThanOrEqual(map.x);
       expect(controls.x + controls.width).toBeLessThanOrEqual(map.x + map.width);
-      expect(controls.x + controls.width / 2).toBeCloseTo(map.x + map.width / 2, 0);
-      expect(controls.y).toBeGreaterThan(map.y + map.height / 2);
-      if (sharedRow) {
-        expect(controls.y + controls.height / 2).toBeCloseTo(local.y + local.height / 2, 0);
-        expect(controls.y + controls.height / 2).toBeCloseTo(date.y + date.height / 2, 0);
-        expect(utc.x + utc.width).toBeLessThan(controls.x);
-        expect(controls.x + controls.width).toBeLessThan(date.x);
-      } else {
-        expect(controls.y + controls.height).toBeLessThan(local.y);
-      }
+      expect(controls.x + controls.width).toBeGreaterThan(map.x + map.width - 16);
+      expect(controls.y).toBeLessThan(map.y + 16);
+      expect(utc.x + utc.width).toBeLessThan(date.x);
       expect(clock.y + clock.height).toBeCloseTo(map.y + map.height, 0);
-      expect(controls.height).toBeLessThanOrEqual(30);
+      const settings = await page.locator('#about-toggle').boundingBox();
+      const fullscreen = await page.locator('#fullscreen').boundingBox();
+      if (!settings || !fullscreen) throw new Error('Expected the settings and fullscreen buttons');
+      expect(fullscreen.y).toBeGreaterThan(settings.y);
       expect(Math.min(viewport.width - frame.width, viewport.height - frame.height)).toBeLessThan(1);
     });
   }
@@ -313,10 +325,10 @@ test('the complete 2:1 map fills available space and centers the controls in the
   if (!visibleMap) throw new Error('Expected the map to be visible before hiding controls');
   await page.evaluate(() => document.body.classList.add('idle'));
   await expect(page.locator('.chrome')).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Map layers' })).toBeHidden();
+  await expect(page.locator('.layer-controls')).toBeHidden();
   expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
   await page.mouse.move(30, 30);
   await expect(page.locator('.chrome')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Map layers' })).toBeVisible();
+  await expect(page.locator('.layer-controls')).toBeHidden();
   expect(await page.locator('#earth').boundingBox()).toEqual(visibleMap);
 });

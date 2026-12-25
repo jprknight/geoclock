@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js';
-import { issElements, issFeed } from './fixtures';
+import { issElements, issFeed, openSettings } from './fixtures';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 
 test.beforeEach(async ({ page }) => {
@@ -53,6 +53,7 @@ test('ISS position and dotted ground track update and can be disabled', async ({
   })).toBeGreaterThan(300);
   await page.clock.setFixedTime(new Date('2026-12-22T05:35:00Z'));
   await expect.poll(() => status.textContent()).not.toBe(original);
+  await openSettings(page);
   await page.locator('#iss-toggle').uncheck();
   await expect(canvas).toBeHidden();
   await expect(status).toHaveText('ISS tracking is off.');

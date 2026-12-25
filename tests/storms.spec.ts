@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarPosition } from '../src/solar';
-import { mockIss } from './fixtures';
+import { closeSettings, mockIss, openSettings } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await mockIss(page);
@@ -17,7 +17,7 @@ const report = (date: string) => ({
 });
 
 async function openReports(page: Page) {
-  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Storm reports', exact: true }).click();
   return page.getByRole('region', { name: 'Tropical cyclone reports' });
 }
@@ -33,8 +33,8 @@ test('storms start on and their source-attributed reports are available without 
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Map controls' })).not.toContainText('No live weather imagery');
-  const toggle = page.getByRole('radio', { name: 'Storms', exact: true });
-  const none = page.getByRole('radio', { name: 'None' });
+  const toggle = page.locator('#storms-toggle');
+  const none = page.locator('#weather-none');
   await expect(toggle).toBeChecked();
   await expect(none).not.toBeChecked();
   await expect(page.locator('#storm-status')).toContainText('1 tropical cyclone');
@@ -55,8 +55,10 @@ test('storms start on and their source-attributed reports are available without 
   await expect(panel.getByRole('link', { name: 'NOAA National Hurricane Center' })).toHaveAttribute('href', 'https://www.nhc.noaa.gov/');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(toggle).toBeFocused();
+  await expect(page.locator('#about-toggle')).toBeFocused();
+  await openSettings(page);
   await none.check();
+  await closeSettings(page);
   await expect(toggle).not.toBeChecked();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(requests).toBe(1);
@@ -79,7 +81,9 @@ test('a numbered cyclone shows its reported track on selection and wraps at the 
   }] } }));
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
+  await openSettings(page);
   await page.getByRole('radio', { name: 'Storms', exact: true }).check();
+  await closeSettings(page);
   const panel = await openReports(page);
   const track = page.locator('#storm-track');
   const show = panel.getByRole('button', { name: 'Show on map: Tropical Cyclone 08P' });
@@ -96,7 +100,7 @@ test('a numbered cyclone shows its reported track on selection and wraps at the 
   })).toEqual([true, false, true]);
   await page.keyboard.press('Escape');
   await expect(track).toBeHidden();
-  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
+  await expect(page.locator('#about-toggle')).toBeFocused();
 });
 
 test('storms distinguish unavailable, empty, and out-of-date reports', async ({ page, context }) => {
@@ -104,6 +108,7 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   let response: { status?: number; json?: unknown } = { status: 503 };
   await page.route(feed, (route) => route.fulfill(response));
   await page.goto('./');
+  await openSettings(page);
   const toggle = page.getByRole('radio', { name: 'Storms', exact: true });
   const none = page.getByRole('radio', { name: 'None' });
   const status = page.locator('#storm-status');
@@ -118,8 +123,9 @@ test('storms distinguish unavailable, empty, and out-of-date reports', async ({ 
   response = { json: { events: [report('2026-07-07T12:00:00Z')] } };
   await toggle.check();
   await expect(status).toHaveText('No recent storm positions in NASA EONET; older reports are hidden.');
+  await closeSettings(page);
   await expect(status).toBeHidden();
-  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await openSettings(page);
   await expect(status).toBeVisible();
   await context.setOffline(true);
   await expect(status).toHaveText('Storm reports unavailable offline.');
@@ -243,7 +249,7 @@ test('the satellite loop loads without a dot and wraps as the map rolls', async 
   const stop = controls.getByRole('button', { name: 'Stop satellite loop' });
   await expect(stop).toBeInViewport();
   await stop.click();
-  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
+  await expect(page.locator('#about-toggle')).toBeFocused();
   await expect(track).toBeHidden();
   await expect(layer).toBeHidden();
   await expect(controls).toBeHidden();
@@ -301,5 +307,5 @@ test('missing NOAA imagery leaves the selected storm report open', async ({ page
   await expect(page.locator('#storm-satellite-image')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(page.getByRole('radio', { name: 'Storms', exact: true })).toBeFocused();
+  await expect(page.locator('#about-toggle')).toBeFocused();
 });

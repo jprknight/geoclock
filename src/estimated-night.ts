@@ -1,7 +1,20 @@
 import type { Array as ZarrArray } from 'zarrita';
 import type { MapView } from './map-view';
+import { localEdition, readLocalTile, requestLocalService, retainLocalTile } from './local-storage';
 
 const ROOT = 'https://data.source.coop/mindearth/supr-ntl/supr-ntl-world.zarr';
+
+async function fetchModeled(request: Request) {
+  const url = request.url;
+  if (!url.startsWith(`${ROOT}/`)) throw new Error('Unexpected SUPR-NTL source.');
+  const response = await requestLocalService(`/modeled-raw/${url.slice(ROOT.length + 1)}`, {
+    headers: request.headers, signal: request.signal,
+  });
+  if (response.status === 404 && response.headers.get('X-GeoClock-Pack-Complete') !== '1') {
+    return fetch(request);
+  }
+  return response;
+}
 const CACHE = 'geoclock-estimated-night-2025-v1';
 const WEST = -179.99;
 const NORTH = 83.9313558;
@@ -75,7 +88,7 @@ export function initEstimatedNight(redraw: () => void) {
   let loadingKey = '';
   let failedKey = '';
   let request: AbortController | undefined;
-  const cache = () => storage ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
+  const cache = () => storage ??= localEdition || typeof caches === 'undefined' ? Promise.resolve(undefined)
     : caches.open(CACHE).catch((cause: unknown) => {
       console.warn('Estimated night lights cannot use the browser cache.', cause);
       return undefined;
@@ -91,8 +104,9 @@ export function initEstimatedNight(redraw: () => void) {
     let result = arrays.get(level);
     if (!result) {
       result = import('zarrita').then(async (zarr) => {
-        const source = new zarr.FetchStore(`${ROOT}/${level}/me-DNB`);
-        const timeSource = new zarr.FetchStore(`${ROOT}/${level}/time`);
+        const options = localEdition ? { fetch: fetchModeled } : undefined;
+        const source = new zarr.FetchStore(`${ROOT}/${level}/me-DNB`, options);
+        const timeSource = new zarr.FetchStore(`${ROOT}/${level}/time`, options);
         const [data, time] = await Promise.all([
           zarr.open.v3(source, { kind: 'array' }),
           zarr.open.v3(timeSource, { kind: 'array' }),
@@ -127,7 +141,9 @@ export function initEstimatedNight(redraw: () => void) {
     const store = await cache();
     signal.throwIfAborted();
     const url = new URL(`${import.meta.env.BASE_URL}estimated-night-2025/${key}.png`, location.origin).href;
-    let blob = await store?.match(url).then((response) => response?.blob());
+    const diskKey = `${level}-${row}-${column}`;
+    const cached = localEdition ? await readLocalTile('modeled', diskKey, signal) : await store?.match(url);
+    let blob = await cached?.blob();
     if (!blob) {
       const source = await array(level);
       signal.throwIfAborted();
@@ -147,6 +163,7 @@ export function initEstimatedNight(redraw: () => void) {
       signal.throwIfAborted();
       if (store) await store.put(url, new Response(blob, { headers: { 'Content-Type': 'image/png' } }))
         .catch((cause: unknown) => console.warn('Estimated night-light tile could not be cached.', cause));
+      if (localEdition) await retainLocalTile('modeled', diskKey, blob, signal);
     }
     signal.throwIfAborted();
     const image = await createImageBitmap(blob);

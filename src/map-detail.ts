@@ -6,6 +6,7 @@ import bermudaDetail from './bermuda-detail.json';
 import { initEstimatedNight } from './estimated-night';
 import { shadeOcean } from './ocean-relief';
 import { initSentinelMosaic, MOSAIC_YEAR, type SentinelState } from './sentinel-mosaic';
+import { localEdition, readLocalTile, retainLocalTile } from './local-storage';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
 const NIGHT_SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m';
@@ -26,6 +27,7 @@ type TileSource = {
   loadingKey: string;
   failedKey: string;
   request?: AbortController;
+  cacheOnly?: boolean;
 };
 
 function sentinelStatus(state: SentinelState) {
@@ -33,6 +35,7 @@ function sentinelStatus(state: SentinelState) {
     case 'loading': return 'Loading Sentinel-2 detail…';
     case 'ready': return `Sentinel-2 ${MOSAIC_YEAR} quarterly mosaic; contains modified Copernicus Sentinel data`;
     case 'partial': return `Sentinel-2 ${MOSAIC_YEAR} mosaic; some tiles unavailable`;
+    case 'saved-pack': return `Sentinel-2 ${MOSAIC_YEAR} saved regional pack; coverage and detail may be limited`;
     case 'offline': return 'Sentinel-2 detail needs a connection; using NASA imagery.';
     case 'unavailable': return 'Sentinel-2 detail unavailable; using NASA imagery.';
     default: return '';
@@ -45,11 +48,11 @@ function getContext(canvas: HTMLCanvasElement) {
   return context;
 }
 
-function tilePlan({ longitude, latitude, zoom }: MapView, width: number) {
+function tilePlan({ longitude, latitude, zoom }: MapView, width: number, overview = false) {
   const west = longitude - 180 / zoom, east = longitude + 180 / zoom;
   const north = latitude + 90 / zoom, south = latitude - 90 / zoom;
   const requested = Math.ceil(Math.log2(width * zoom / (10 * TILE_SIZE))) + MIN_LEVEL;
-  let level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested));
+  let level = overview ? MIN_LEVEL : Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, requested));
   for (;;) {
     // The 500m matrix first fills the globe exactly at level 3 (10 by 5 tiles).
     const columns = 10 * 2 ** (level - MIN_LEVEL);
@@ -71,14 +74,18 @@ async function loadTile(source: TileSource, cache: Cache | undefined, level: num
   signal.throwIfAborted();
   const column = ((x % columns) + columns) % columns;
   const url = `${source.service}/${level}/${y}/${column}.${source.extension}`;
-  const cached = await cache?.match(url);
+  const dataset = source.service === SERVICE ? 'terrain' : 'night';
+  const key = `${level}-${y}-${column}`;
+  const cached = localEdition ? await readLocalTile(dataset, key, signal) : await cache?.match(url);
   let response = cached;
   if (!response) {
+    if (source.cacheOnly) throw new Error('This NASA overview tile has not been saved.');
     response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!response.ok) throw new Error(`NASA tile returned HTTP ${response.status}.`);
   }
-  const cacheCopy = cached ? undefined : response.clone();
-  let image = await createImageBitmap(await response.blob());
+  const cacheCopy = cache && !cached ? response.clone() : undefined;
+  const blob = await response.blob();
+  let image = await createImageBitmap(blob);
   if (image.width !== TILE_SIZE || image.height !== TILE_SIZE) {
     image.close();
     throw new Error('NASA detail tile dimensions changed.');
@@ -89,6 +96,7 @@ async function loadTile(source: TileSource, cache: Cache | undefined, level: num
   }
   if (cache && cacheCopy) await cache.put(url, cacheCopy)
     .catch((cause: unknown) => console.warn('NASA detail tile could not be cached.', cause));
+  if (!cached && localEdition) await retainLocalTile(dataset, key, blob, signal);
   if (!signal.aborted && source.service === SERVICE) {
     const span = 360 / columns;
     image = await shadeOcean(image, {
@@ -123,6 +131,8 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   const lightsContext = getContext(lightsCanvas);
   const surface: TileSource = { service: SERVICE, extension: 'jpeg', cacheName: 'geoclock-map-detail-v1', loadingKey: '', failedKey: '' };
   const night: TileSource = { service: NIGHT_SERVICE, extension: 'png', cacheName: 'geoclock-night-detail-v1', loadingKey: '', failedKey: '' };
+  const surfaceOverview: TileSource = { ...surface, cacheOnly: true };
+  const nightOverview: TileSource = { ...night, cacheOnly: true };
 
   let view: MapView | undefined;
   let date: Date | undefined;
@@ -140,7 +150,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   let globalLightsFailed = false;
   const estimated = initEstimatedNight(redraw);
   const sentinel = initSentinelMosaic(redraw);
-  const cache = (source: TileSource) => source.cache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
+  const cache = (source: TileSource) => source.cache ??= localEdition || typeof caches === 'undefined' ? Promise.resolve(undefined)
     : caches.open(source.cacheName).catch((cause: unknown) => {
       console.warn('NASA imagery cannot use the browser tile cache.', cause);
       return undefined;
@@ -156,6 +166,15 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
   function redraw() {
     if (view && date) draw(view, frameWidth, date, target, brightness, lights, estimatedLights, allowRequests);
+  }
+
+  function overviewFor(source: TileSource, fallback: TileSource, plan: ReturnType<typeof tilePlan>, viewport: MapView, width: number) {
+    if (!localEdition || source.failedKey !== plan.key || plan.level === MIN_LEVEL) return;
+    const overview = tilePlan(viewport, width, true);
+    if (fallback.region?.key === overview.key) return { overview, tiles: fallback.region.tiles };
+    if (allowRequests && overview.key !== fallback.loadingKey && overview.key !== fallback.failedKey) {
+      void loadRegion(fallback, overview);
+    }
   }
 
   async function loadRegion(source: TileSource, plan: ReturnType<typeof tilePlan>) {
@@ -214,6 +233,8 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       status.hidden = true;
       resetTiles(surface);
       resetTiles(night);
+      resetTiles(surfaceOverview);
+      resetTiles(nightOverview);
       estimated.stop();
       sentinel.stop();
       return;
@@ -247,19 +268,22 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     if (useBermuda) sentinel.stop();
     const plan = !contained || bermudaFailed || feather ? tilePlan(viewport, width) : undefined;
     const tiles = plan && surface.region?.key === plan.key ? surface.region.tiles : undefined;
+    const overview = plan && !tiles ? overviewFor(surface, surfaceOverview, plan, viewport, width) : undefined;
     const local = useBermuda ? bermuda : undefined;
     if (!plan) resetTiles(surface);
     else if (allowRequests && !tiles && plan.key !== surface.loadingKey && plan.key !== surface.failedKey) void loadRegion(surface, plan);
 
     const message = local ? `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`
       : useBermuda && !bermudaFailed ? 'Loading Bermuda Sentinel-2 detail…'
+      : overview ? 'NASA high-resolution detail unavailable; using the saved overview.'
       : plan?.key === surface.failedKey ? 'NASA detail unavailable; using the global texture.'
       : !tiles ? 'Loading NASA high-resolution detail…'
       : useBermuda ? 'Bermuda detail unavailable; using NASA Blue Marble.' : '';
     const combined = [message, sentinelStatus(sentinelState)].filter(Boolean).join(' · ');
     status.textContent = combined;
     status.hidden = !combined;
-    canvas.hidden = !local && !tiles;
+    canvas.hidden = !local && !tiles && !overview &&
+      (!localEdition || sentinelState !== 'ready' && sentinelState !== 'partial' && sentinelState !== 'saved-pack');
     if (canvas.hidden) {
       resetTiles(night);
       estimated.stop();
@@ -272,6 +296,8 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     ctx.clearRect(0, 0, width, height);
     if (plan && tiles) {
       drawTiles(ctx, plan, tiles, viewport, width);
+    } else if (overview) {
+      drawTiles(ctx, overview.overview, overview.tiles, viewport, width);
     }
     if (sentinelState !== 'off') sentinel.paint(ctx, viewport, width);
     if (local) {
@@ -369,12 +395,13 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
     const plan = tilePlan(viewport, canvas.width);
     const tiles = night.region?.key === plan.key ? night.region.tiles : undefined;
+    const overview = !tiles ? overviewFor(night, nightOverview, plan, viewport, canvas.width) : undefined;
     if (allowRequests && !tiles && plan.key !== night.loadingKey && plan.key !== night.failedKey) void loadRegion(night, plan);
     if (night.failedKey === plan.key) {
-      status.textContent = `${status.hidden ? '' : `${status.textContent} · `}Detailed night lights unavailable; ${globalLightsFailed ? 'global lights are also unavailable.' : 'using global lights.'}`;
+      status.textContent = `${status.hidden ? '' : `${status.textContent} · `}Detailed night lights unavailable; ${overview ? 'using the saved overview.' : globalLightsFailed ? 'global lights are also unavailable.' : 'using global lights.'}`;
       status.hidden = false;
     }
-    if (!tiles && !globalLights && !showEstimates) {
+    if (!tiles && !overview && !globalLights && !showEstimates) {
       estimated.stop();
       return;
     }
@@ -385,6 +412,8 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     lightsContext.clearRect(0, 0, lightsCanvas.width, lightsCanvas.height);
     if (tiles) {
       drawTiles(lightsContext, plan, tiles, viewport, canvas.width);
+    } else if (overview) {
+      drawTiles(lightsContext, overview.overview, overview.tiles, viewport, canvas.width);
     } else if (globalLights) {
       const pixelsPerDegree = canvas.width * viewport.zoom / 360;
       const west = viewport.longitude - 180 / viewport.zoom;
@@ -429,6 +458,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
 
   window.addEventListener('online', () => {
     surface.failedKey = night.failedKey = '';
+    surfaceOverview.failedKey = nightOverview.failedKey = '';
     bermudaFailed = false;
     globalLightsFailed = false;
     redraw();

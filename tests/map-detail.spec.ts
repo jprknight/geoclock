@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mapPosition, regionView } from '../src/map-view';
 import { solarPosition } from '../src/solar';
-import { blueMarbleTiles, nightLightTiles } from './fixtures';
+import { blueMarbleTiles, closeSettings, nightLightTiles, openSettings } from './fixtures';
 import { florida, northAmerica, snap, unitedStates, zoomOut } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
@@ -73,6 +73,7 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and di
     context.fillRect(0, 0, 512, 512);
     return source.toDataURL('image/png').split(',')[1];
   });
+
   const requests: string[] = [];
   await page.route(blueMarbleTiles, (route) => {
     requests.push(route.request().url());
@@ -133,6 +134,39 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and di
   await expect(detail).toBeHidden();
 });
 
+test('local zoom falls back to saved NASA overview when high-resolution tiles are unavailable', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false,
+  })));
+  await page.route('**/geoclock/', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('<head>', '<head><meta name="geoclock-edition" content="local">');
+    await route.fulfill({ response, body });
+  });
+  await page.route('**/_geoclock/storage/session', (route) => route.fulfill({ body: 'local-token' }));
+  const tile = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#00ff00';
+    ctx.fillRect(0, 0, 512, 512);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.route('**/_geoclock/storage/terrain/**', (route) =>
+    new URL(route.request().url()).pathname.includes('/3-')
+      ? route.fulfill({ contentType: 'image/png', body: Buffer.from(tile, 'base64') })
+      : route.fulfill({ status: 404 }));
+  await page.route(blueMarbleTiles, (route) => route.abort());
+  const instant = new Date('2026-03-20T18:00:00Z');
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await expect(page.locator('#map-detail-status')).toContainText('using the saved overview');
+  await expect(page.locator('#map-detail-layer')).toBeVisible();
+});
+
 test('zoomed night lights use detailed tiles, honor settings, and reuse cached tiles offline', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: true, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
@@ -175,15 +209,17 @@ test('zoomed night lights use detailed tiles, honor settings, and reuse cached t
   const count = requests.length;
   expect(count).toBeGreaterThan(0);
 
+  await openSettings(page);
   await page.locator('#lights-toggle').uncheck();
   await expect.poll(sample).toEqual([0, 81, 0, 255]);
-  await page.locator('#about-toggle').click();
   await page.locator('#brightness').fill('0.3');
   await expect.poll(sample).toEqual([0, 140, 0, 255]);
   await page.locator('#about-close').click();
 
   await context.setOffline(true);
+  await openSettings(page);
   await page.locator('#lights-toggle').check();
+  await closeSettings(page);
   await expect.poll(async () => (await sample())[0]).toBeGreaterThan(220);
   expect((await sample())[1]).toBe(140);
   expect(requests).toHaveLength(count);
@@ -236,9 +272,11 @@ for (const fallback of [false, true]) {
       return red > 220 && green > 180 && green < red && blue > 110 && blue < green - 50;
     };
     await expect.poll(warm).toBe(true);
+    await openSettings(page);
     await page.locator('#lights-toggle').uncheck();
     await expect.poll(pixel).toEqual([0, 0, 0, 255]);
     await page.locator('#lights-toggle').check();
+    await closeSettings(page);
     await expect.poll(warm).toBe(true);
     await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

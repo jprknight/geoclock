@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=GeoClock
+Comment=Fullscreen Earth and world clock
+Exec=geoclock
+Icon=geoclock
+Terminal=false
+Categories=Education;Geography;
+Actions=Quit;
+
+[Desktop Action Quit]
+Name=Quit GeoClock
+Exec=geoclock quit

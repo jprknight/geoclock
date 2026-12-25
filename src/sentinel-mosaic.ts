@@ -1,5 +1,6 @@
 import type { MapView } from './map-view';
 import { shadeOcean } from './ocean-relief';
+import { localEdition, localRegionalCells } from './local-storage';
 
 export const MOSAIC_YEAR = 2025;
 const indexUrl = () => `${import.meta.env.BASE_URL}geography/sentinel-2025-tiles.bin`;
@@ -28,8 +29,9 @@ export interface Plan {
   level: number;
   quarter: number;
   tiles: SelectedTile[];
+  packQuarter?: number;
 }
-export type SentinelState = 'off' | 'loading' | 'ready' | 'partial' | 'none' | 'unavailable' | 'offline';
+export type SentinelState = 'off' | 'loading' | 'ready' | 'partial' | 'saved-pack' | 'none' | 'unavailable' | 'offline';
 
 export function parseIndex(buffer: ArrayBuffer): TileRecord[] {
   const view = new DataView(buffer);
@@ -233,7 +235,7 @@ export function neededTiles(plan: Plan, sorted: SelectedTile[], gridFor: (id: st
   }
   return needed;
 }
-interface Loaded { bounds: Bounds; ppd: number; quarter: number; bitmap?: ImageBitmap; state: SentinelState }
+interface Loaded { key: string; bounds: Bounds; ppd: number; quarter: number; packQuarter?: number; bitmap?: ImageBitmap; state: SentinelState }
 
 async function limited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
@@ -254,13 +256,14 @@ export function initSentinelMosaic(redraw: () => void) {
   let current: Loaded | undefined;
   let loadingKey = '';
   let failedKey = '';
+  let failedPackKey = '';
   let request: AbortController | undefined;
   const table = reflectanceTable();
 
   function stop() {
     request?.abort();
     request = undefined;
-    loadingKey = failedKey = '';
+    loadingKey = failedKey = failedPackKey = '';
   }
 
   function dispose() {
@@ -284,7 +287,9 @@ export function initSentinelMosaic(redraw: () => void) {
     const controller = new AbortController();
     request = controller;
     loadingKey = plan.key;
-    failedKey = '';
+    const fromPack = plan.packQuarter !== undefined;
+    const cacheOnly = fromPack || !navigator.onLine;
+    if (!fromPack) failedKey = '';
     const { signal } = controller;
     try {
       let bitmap: ImageBitmap | undefined;
@@ -305,7 +310,7 @@ export function initSentinelMosaic(redraw: () => void) {
         };
         const needed = neededTiles(plan, [...plan.tiles].sort((a, b) => centralOffset(a) - centralOffset(b)), gridFor);
         const opened = (await limited(needed, 6, async (tile) => {
-          try { return await io.openTile(tile, plan.level, signal); }
+          try { return await io.openTile(tile, plan.level, signal, cacheOnly); }
           catch (cause) {
             signal.throwIfAborted();
             console.warn(`Sentinel-2 tile ${tile.id} could not be opened.`, cause);
@@ -349,13 +354,14 @@ export function initSentinelMosaic(redraw: () => void) {
       signal.throwIfAborted();
       current?.bitmap?.close();
       current = {
-        bounds: plan.bounds, ppd: plan.ppd, quarter: plan.quarter, bitmap,
-        state: !painted ? 'none' : failures ? 'partial' : 'ready',
+        key: plan.key, bounds: plan.bounds, ppd: plan.ppd, quarter: plan.quarter, packQuarter: plan.packQuarter, bitmap,
+        state: !painted ? 'none' : fromPack ? 'saved-pack' : failures ? 'partial' : 'ready',
       };
     } catch (cause) {
       if (signal.aborted) return;
       console.warn('Sentinel-2 detail could not be loaded.', cause);
-      failedKey = plan.key;
+      if (fromPack) failedPackKey = plan.key;
+      else failedKey = plan.key;
     } finally {
       if (request === controller) {
         loadingKey = '';
@@ -372,21 +378,36 @@ export function initSentinelMosaic(redraw: () => void) {
     }
     if (!records) {
       if (indexFailed) return 'unavailable';
-      if (allowRequests && navigator.onLine) loadIndex();
-      return navigator.onLine ? 'loading' : 'offline';
+      if (allowRequests && (localEdition || navigator.onLine)) loadIndex();
+      return localEdition || navigator.onLine ? 'loading' : 'offline';
     }
     const quarter = mosaicQuarter(date);
-    if (current && covers(current, view, width, quarter)) return current.state;
+    if (current && covers({ ...current, quarter: current.packQuarter ?? current.quarter }, view, width, quarter)) return current.state;
     const plan = planRegion(view, width, date, records);
     if (!plan) {
       stop();
       return 'off';
     }
-    if (plan.key === failedKey) return 'unavailable';
-    if (plan.key === loadingKey) return 'loading';
+    let wanted = plan;
+    if (localEdition && (!navigator.onLine || plan.key === failedKey)) {
+      const packs = localRegionalCells().filter((cell) => plan.tiles.some((tile) => tile.id === cell.id))
+        .sort((a, b) => Number(b.quarter === quarter) - Number(a.quarter === quarter) ||
+          Math.abs(a.level - plan.level) - Math.abs(b.level - plan.level));
+      const best = packs[0];
+      if (best) {
+        const tiles = plan.tiles.filter((tile) =>
+          packs.some((cell) => cell.id === tile.id && cell.level === best.level && cell.quarter === best.quarter))
+          .map((tile) => ({ ...tile, quarter: best.quarter }));
+        wanted = { ...plan, tiles, level: best.level, quarter: best.quarter, packQuarter: quarter,
+          key: `${plan.key}:cached:${best.level}:${best.quarter}:${tiles.map((tile) => tile.id).join(',')}` };
+      }
+    }
+    if (wanted.key === current?.key) return current.state;
+    if (wanted.key === failedKey || wanted.key === failedPackKey) return navigator.onLine ? 'unavailable' : 'offline';
+    if (wanted.key === loadingKey) return 'loading';
     if (!allowRequests) return current?.state ?? 'loading';
-    if (!navigator.onLine) return 'offline';
-    void load(plan);
+    if (!localEdition && !navigator.onLine) return 'offline';
+    void load(wanted);
     return 'loading';
   }
 
@@ -399,7 +420,20 @@ export function initSentinelMosaic(redraw: () => void) {
       (current.bounds.east - current.bounds.west) * pixelsPerDegree, (current.bounds.north - current.bounds.south) * pixelsPerDegree);
   }
 
-  window.addEventListener('online', () => { failedKey = ''; if (indexFailed) { indexFailed = false; indexRequest = undefined; } redraw(); });
+  window.addEventListener('online', () => {
+    dispose();
+    if (indexFailed) { indexFailed = false; indexRequest = undefined; }
+    redraw();
+  });
+  if (localEdition) window.addEventListener('geoclock-regional-coverage', () => {
+    failedPackKey = '';
+    if (current?.packQuarter !== undefined || loadingKey.includes(':cached:')) {
+      const unavailable = failedKey;
+      dispose();
+      failedKey = unavailable;
+    }
+    redraw();
+  });
   return { update, paint, stop: dispose, quarter: () => current?.quarter };
 }
 
