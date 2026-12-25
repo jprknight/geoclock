@@ -38,7 +38,7 @@ test('modeled lights are opt-in, distinguish no data from darkness, and survive 
   await setUp(page);
   const chunk = Buffer.alloc(512 * 512 * 4);
   for (let y = 0; y < 512; y++) {
-    for (let x = 0; x < 512; x++) chunk.writeFloatLE(x < 256 ? 0 : NaN, (y * 512 + x) * 4);
+    for (let x = 0; x < 512; x++) chunk.writeFloatLE(x < 170 ? 0 : x < 340 ? 100 : NaN, (y * 512 + x) * 4);
   }
   let requests = 0;
   const requested: string[] = [];
@@ -93,18 +93,20 @@ test('modeled lights are opt-in, distinguish no data from darkness, and survive 
   const width = await detail.evaluate((canvas: HTMLCanvasElement) => canvas.width);
   const level = estimatedPlan(florida, width).level;
   const resolution = 0.0012342 * 2 ** level;
-  const locationFor = (left: boolean) => {
+  const locationFor = (kind: 'dark' | 'light' | 'missing') => {
     for (let longitude = -88; longitude < -80; longitude += 0.01) {
       const local = Math.floor((longitude + 179.99) / resolution) % 512;
-      if (left ? local > 70 && local < 180 : local > 330 && local < 440) return longitude;
+      if (kind === 'dark' ? local > 50 && local < 120
+        : kind === 'light' ? local > 220 && local < 290 : local > 380 && local < 450) return longitude;
     }
     throw new Error('Expected modeled and missing areas in the Florida view');
   };
   const pixel = (longitude: number) => detail.evaluate((canvas: HTMLCanvasElement, { x, y }) =>
     Array.from(canvas.getContext('2d')!.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data),
   mapPosition(florida, longitude, florida.latitude));
-  const dark = locationFor(true);
-  const missing = locationFor(false);
+  const dark = locationFor('dark');
+  const light = locationFor('light');
+  const missing = locationFor('missing');
   await expect.poll(async () => (await pixel(dark))[0]).toBeGreaterThan(220);
   await page.locator('#about-toggle').click();
   await page.locator('#estimated-lights').check();
@@ -112,6 +114,9 @@ test('modeled lights are opt-in, distinguish no data from darkness, and survive 
   await expect(page.locator('#map-detail-status')).toContainText('Estimated night lights: MindEarth 2025', { timeout: 30000 });
   expect(requests).toBeGreaterThan(0);
   expect((await pixel(dark))[0]).toBe(0);
+  const estimated = await pixel(light);
+  expect(estimated[0]).toBeGreaterThan(estimated[1]);
+  expect(estimated[1]).toBeGreaterThan(estimated[2] + 60);
   expect((await pixel(missing))[0]).toBeGreaterThan(220);
 
   await page.locator('#lights-toggle').uncheck();
@@ -138,6 +143,7 @@ test('modeled lights are opt-in, distinguish no data from darkness, and survive 
   await expect(page.locator('#map-detail-status')).toContainText('Estimated night lights: MindEarth 2025', { timeout: 30000 });
   expect(floridaRequests()).toBe(before);
   expect((await pixel(dark))[0]).toBe(0);
+  expect(await pixel(light)).toEqual(estimated);
   expect((await pixel(missing))[0]).toBeGreaterThan(220);
 });
 
