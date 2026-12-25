@@ -11,3 +11,11 @@ export const issElements = `ISS (ZARYA)
 export async function mockIss(page: Page) {
   await page.route(issFeed, (route) => route.fulfill({ contentType: 'text/plain', body: issElements }));
 }
+
+export async function openSettings(page: Page) {
+  if (await page.locator('#about').isHidden()) await page.locator('#about-toggle').click();
+}
+
+export async function closeSettings(page: Page) {
+  if (await page.locator('#about').isVisible()) await page.locator('#about-close').click();
+}

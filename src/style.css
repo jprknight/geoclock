@@ -80,7 +80,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #city-name { margin-top: 4px; font-size: 12px; }
 #city-offset { margin-top: 5px; color: #a7abb2; font-size: 10px; }
 .map-bottom { position: absolute; inset: auto 0 0; display: grid; pointer-events: none; }
-.map-clock-overlay { position: relative; display: grid; grid-template: "controls controls" auto "times date" auto / auto 1fr; align-items: center; column-gap: 8px; padding: 10px 12px; color: #f0eee8; font-size: clamp(12px, 1.5vw, 16px); white-space: nowrap; text-shadow: 0 1px 5px #000, 0 1px 12px #000; }
+.map-clock-overlay { position: relative; display: grid; grid-template: "times date" auto / auto 1fr; align-items: center; column-gap: 8px; padding: 10px 12px; color: #f0eee8; font-size: clamp(12px, 1.5vw, 16px); white-space: nowrap; text-shadow: 0 1px 5px #000, 0 1px 12px #000; }
 .map-clock-overlay::before { content: ""; position: absolute; z-index: 3; inset: 0; background: linear-gradient(0deg, #05080bc9, transparent); }
 .clock-times { grid-area: times; z-index: 3; display: flex; gap: 8px; }
 #local-time, #utc-time { font-variant-numeric: tabular-nums; }
@@ -89,7 +89,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 #loading { position: absolute; z-index: 5; inset: 45% 0 auto; text-align: center; color: #f3e7c2; }
 #location { z-index: 5; justify-self: center; max-width: 95%; width: max-content; margin-bottom: 5px; background: #080e18df; border-radius: 5px; font-size: 12px; padding: 7px 10px; }
 #location:empty { display: none; }
-.chrome { grid-area: controls; z-index: 5; justify-self: center; width: max-content; max-width: 100%; margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.chrome { position: absolute; z-index: 5; top: 8px; right: 8px; display: grid; gap: 6px; }
 .caption { font-size: 9px; letter-spacing: .2em; line-height: 1.8; margin: 0; }
 .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9ce6d0; margin-right: 7px; }
 #connection, .provenance, #storm-footer { font-size: 10px; }
@@ -98,11 +98,12 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: #9ce6d
 .provenance { display: block; letter-spacing: normal; }
 #storm-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 6px; color: #d7e4ea; }
 #storm-footer button { padding: 4px 7px; }
-.chrome button { pointer-events: auto; min-height: 24px; padding: 3px 7px; border-radius: 4px; font-size: 11px; line-height: 16px; white-space: nowrap; }
-.layer-controls { position: absolute; top: 8px; right: 8px; z-index: 4; display: grid; gap: 8px; padding: 6px 9px; border: 1px solid #ffffff24; border-radius: 6px; background: #080e18d9; color: #e9ebed; font-size: 11px; }
+.chrome button { display: grid; place-items: center; width: 36px; height: 36px; padding: 7px; border-radius: 5px; }
+.chrome svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.layer-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 0; color: #e9ebed; font-size: 11px; }
 .layer-controls fieldset { display: grid; margin: 0; padding: 0; border: 0; }
 .layer-controls legend { padding: 0; color: #a4ead6; }
-.layer-controls label { display: flex; align-items: center; gap: 5px; min-height: 24px; cursor: pointer; }
+.panel .layer-controls label { display: flex; align-items: center; gap: 5px; min-height: 24px; margin: 0; cursor: pointer; }
 .layer-controls input { margin: 0; accent-color: #a4ead6; }
 kbd { color: #8ca4b3; font-family: inherit; font-size: 10px; border: 1px solid #ffffff20; padding: 1px 4px; border-radius: 3px; margin-left: 4px; }
 .panel { --panel-bottom: 40px; position: fixed; z-index: 4; width: min(460px, calc(100vw - 32px)); max-height: calc(100svh - var(--panel-bottom) - 16px); overflow: auto; right: 3vw; bottom: var(--panel-bottom); background: #0c1825f5; border: 1px solid #345160; border-radius: 14px; padding: 24px; box-shadow: 0 20px 100px #000b; backdrop-filter: blur(18px); }
@@ -137,28 +138,15 @@ a { color: #a4ead6; font-size: inherit; }
 #notice:empty { display: none; }
 #app-update { position: fixed; z-index: 5; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 16px); padding: 4px 7px; border: 1px solid #345160; border-radius: 6px; background: #0c1825f5; color: #a4ead6; font-size: 11px; }
 #app-update button { font-size: inherit; padding: 4px 7px; }
-body.idle :is(.chrome, .layer-controls) { display: none; }
+body.idle .chrome { display: none; }
 [hidden] { display: none !important; }
-@container (min-width: 860px) {
-  .map-clock-overlay { grid-template: "times controls date" minmax(24px, auto) / minmax(0, 1fr) auto minmax(0, 1fr); }
-  .chrome { margin-bottom: 0; }
-}
-@container (min-width: 561px) {
-  .layer-controls .weather-options { grid-template-columns: auto auto; column-gap: 9px; }
-}
-@container (max-width: 560px) {
-  .layer-controls { grid-template-columns: auto auto; top: 5px; right: 5px; }
-}
 @media (max-width: 760px) {
   .panel { right: 16px; }
   .map-clock-overlay { padding: 8px 7px 5px; font-size: 10px; }
   #location { font-size: 10px; }
 }
 @container (max-width: 420px) {
-  .layer-controls label { min-height: 20px; }
   #storm-satellite-controls { top: 5px; left: 5px; gap: 2px; padding: 4px 6px; font-size: 10px; }
-  .chrome { gap: 3px; }
-  .chrome button { padding-inline: 3px; font-size: 10px; }
 }
 @media (max-height: 480px) {
   .caption { line-height: 1.35; }

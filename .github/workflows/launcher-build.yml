@@ -1,0 +1,99 @@
+name: Build local launcher candidates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            arch: amd64
+            runner: windows-latest
+          - platform: windows
+            arch: arm64
+            runner: windows-11-arm
+          - platform: darwin
+            arch: amd64
+            runner: macos-15-intel
+          - platform: darwin
+            arch: arm64
+            runner: macos-15
+          - platform: linux
+            arch: amd64
+            runner: ubuntu-24.04
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: npm ci
+      - run: npm run build:local
+        env:
+          GOOS: ${{ matrix.platform }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+          GEOCLOCK_RELEASE_PUBLIC_KEY: ${{ vars.GEOCLOCK_RELEASE_PUBLIC_KEY }}
+      - run: go test ./cmd/geoclock
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          $target = if ($env:TARGET_ARCH -eq 'amd64') { 'x64' } else { 'arm64' }
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path -LiteralPath $compiler)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $compiler "/DTarget=$target" 'packaging\windows.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $targetDir = Join-Path $env:RUNNER_TEMP 'geoclock-install-test'
+          $installer = Join-Path (Get-Location) "build\installers\GeoClock-windows-$target.exe"
+          $setup = Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$targetDir`"" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { exit $setup.ExitCode }
+          node scripts/test-local-launcher.mjs (Join-Path $targetDir 'geoclock.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $uninstall = Start-Process (Join-Path $targetDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $targetDir 'geoclock.exe'))) { exit 1 }
+      - name: Build macOS disk image or Debian package
+        if: runner.os != 'Windows'
+        env:
+          TARGET_OS: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          python3 scripts/package-launcher.py "$TARGET_OS" "$TARGET_ARCH"
+          if [[ "$TARGET_OS" == darwin ]]; then
+            mount=$(mktemp -d)
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "build/installers/GeoClock-macos-$TARGET_ARCH.dmg"
+            trap 'hdiutil detach "$mount"; rmdir "$mount"' EXIT
+            app="$RUNNER_TEMP/GeoClock.app"
+            ditto "$mount/GeoClock.app" "$app"
+            node scripts/test-local-launcher.mjs "$app/Contents/MacOS/geoclock"
+            rm -r "$app"
+          else
+            sudo apt-get install -y "./build/installers/geoclock_0.1.0_$TARGET_ARCH.deb"
+            node scripts/test-local-launcher.mjs /usr/bin/geoclock
+            sudo dpkg --remove geoclock
+            test ! -e /usr/bin/geoclock
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-geoclock-${{ matrix.platform }}-${{ matrix.arch }}
+          path: build/installers/
+          if-no-files-found: error

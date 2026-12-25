@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { GFS_FIELDS, type GfsField } from '../src/gfs-grib';
 import { longitudeAtMapFraction, mapFractionAtLongitude, solarPosition } from '../src/solar';
-import { mockIss } from './fixtures';
+import { mockIss, openSettings } from './fixtures';
 import { fixtureFields, fixtureGrib } from './gfs-fixture';
 
 const NOW = new Date('2026-12-23T02:00:00Z');
@@ -114,6 +114,7 @@ test('wind is opt-in, uses the last available global analysis, wraps at the map 
   await expect(layer).toBeHidden();
   await expect(badge).toBeHidden();
   await expect(page.locator('#weather-legend')).toBeHidden();
+  await openSettings(page);
   await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
   await page.getByRole('radio', { name: 'Wind' }).check();
   await expect(layer).toBeVisible();

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
-import { blueMarbleTiles, mockIss } from './fixtures';
+import { blueMarbleTiles, closeSettings, mockIss, openSettings } from './fixtures';
 import { florida, northAmerica, snap, unitedStates, zoomOut } from './geographic-helpers';
 
 const NOW = new Date('2026-12-24T01:30:00Z');
@@ -45,11 +45,11 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
 
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
-  const radio = page.getByRole('radio', { name: 'Precipitation' });
+  const radio = page.locator('#precipitation-toggle');
   const canvas = page.locator('#precipitation-layer');
   const badge = page.locator('#precipitation-observation');
   const legend = page.locator('#precipitation-legend');
-  await expect(page.getByRole('radio', { name: 'Storms' })).toBeChecked();
+  await expect(page.locator('#storms-toggle')).toBeChecked();
   await expect(badge).toBeHidden();
   expect(domains).toBe(0);
 
@@ -70,7 +70,9 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   }
   const normalBrightness = await dryBasemapBrightness();
 
+  await openSettings(page);
   await radio.check();
+  await closeSettings(page);
   await expect(badge).toContainText('2026-12-23 19:30 UTC');
   await expect(legend).toBeVisible();
   await expect(canvas).toBeVisible();
@@ -130,6 +132,7 @@ test('precipitation is opt-in, plays recent frames, and keeps only the latest fo
   await expect(badge).toContainText('Precipitation unavailable offline');
   await expect(canvas).toBeHidden();
   await expect(legend).toBeHidden();
+  await openSettings(page);
   await page.getByRole('radio', { name: 'None' }).check();
   await expect(badge).toBeHidden();
 });
@@ -190,7 +193,9 @@ test('US country and Florida views show fresh radar in place of IMERG, with an e
     Array.from(layer.getContext('2d')!.getImageData(Math.floor(x * layer.width), Math.floor(y * layer.height), 1, 1).data),
   mapPosition(view, echo.lon, echo.lat));
 
+  await openSettings(page);
   await page.getByRole('radio', { name: 'Precipitation' }).check();
+  await closeSettings(page);
   await expect(badge).toHaveText('NOAA radar scan: 2026-12-24 01:24 UTC');
   await expect(radar).toBeVisible();
   await expect(imerg).toBeHidden();
@@ -273,7 +278,9 @@ test('Canadian radar uses a timestamp-locked precipitation type and falls back w
   await expect(page.locator('#loading')).toBeHidden();
   await snap(page, { longitude: solarPosition(NOW).longitude, latitude: 0, zoom: 1 }, -110, 55, 'North America');
   await snap(page, northAmerica, -110, 55, 'Canada');
+  await openSettings(page);
   await page.getByRole('radio', { name: 'Precipitation' }).check();
+  await closeSettings(page);
   const badge = page.locator('#precipitation-observation');
   await expect(badge).toHaveText('ECCC radar + model: 2026-12-24 01:24 UTC');
   await expect(page.locator('#canada-radar-legend')).toBeVisible();

@@ -1,0 +1,57 @@
+name: Publish local web application
+
+on:
+  push:
+    tags: ['web-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Package the versioned application
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^web-([1-9][0-9]{0,15})$ ]] || exit 1
+          python3 scripts/package-web.py "${BASH_REMATCH[1]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-release
+          path: build/web-release/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: app-release
+    concurrency: local-app-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-release
+          path: web-release/
+      - name: Sign and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PRIVATE_KEY: ${{ secrets.GEOCLOCK_RELEASE_PRIVATE_KEY }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^web-[1-9][0-9]{0,15}$ ]] || exit 1
+          test -n "$RELEASE_PRIVATE_KEY"
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_PRIVATE_KEY" > "$key"
+          unset RELEASE_PRIVATE_KEY
+          openssl pkeyutl -sign -rawin -inkey "$key" -in web-release/geoclock-web.json -out web-release/geoclock-web.sig
+          gh release create "$GITHUB_REF_NAME" web-release/geoclock-web.{json,sig,zip} --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "GeoClock application $GITHUB_REF_NAME"

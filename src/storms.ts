@@ -107,7 +107,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
     if (panel.hidden) return false;
     if (!satellite.active) selectStorm();
     hideReport();
-    if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
+    if (restoreFocus) (returnFocus.getClientRects().length > 0 ? returnFocus : element('about-toggle')).focus();
     return true;
   }
 
@@ -131,7 +131,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
   function stopSatellite() {
     satelliteStopped = true;
     selectStorm();
-    (returnFocus.getClientRects().length > 0 ? returnFocus : toggle).focus();
+    (returnFocus.getClientRects().length > 0 ? returnFocus : element('about-toggle')).focus();
   }
 
   function setStatus(message: string) {
@@ -201,7 +201,7 @@ export function initStormLayer(beforeOpen: () => void, onPanelChange: () => void
       else close.focus();
     }
     if ((active === imageDetails && !imageDetails.getClientRects().length) || (playbackHadFocus && !satellite.active)) {
-      (panel.hidden ? toggle : close).focus();
+      (panel.hidden ? element('about-toggle') : close).focus();
     }
   }
 

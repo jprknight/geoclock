@@ -3,3 +3,5 @@ dist/
 playwright-report/
 test-results/
 *.local
+build/
+cmd/geoclock/web/

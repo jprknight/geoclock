@@ -13,13 +13,13 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - The estimated ISS position and a dotted yellow ground track for the preceding 30 and following 60 minutes.
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Night lights and adjustable nighttime terrain brightness. Zoomed terrain is brightened for visibility.
-- Optional high-detail modeled 2025 night lights in zoomed views, with NASA 2016 lights as a fallback where estimates are unavailable. Enable **Estimated high-detail night lights** in About.
+- Optional high-detail modeled 2025 night lights in zoomed views, with NASA 2016 lights as a fallback where estimates are unavailable. Enable **Estimated high-detail night lights** in Settings.
 - Blue ocean-floor relief at every zoom level, sampled from NOAA ETOPO 2022.
 - Dots for 47 locations, on by default, with names where they fit and ticking local time on hover or tap.
 - Reported tropical cyclone tracks and automatic, masked infrared animation within NOAA GOES-East or GOES-West coverage.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
 - Optional satellite-estimated rain and snow with a short on-demand playback and one offline frame.
-- Right-side controls with one weather layer at a time (Storms by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; About shows connection status, data credits, and storm-report status.
+- Settings contains one weather layer at a time (Storms by default) and independent ISS, Lights, and Cities toggles (all on by default). Choices are saved in the browser; Settings shows connection status, data credits, and storm-report status.
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
@@ -55,7 +55,7 @@ The equations follow [NOAA's solar calculation reference](https://gml.noaa.gov/g
 
 ## Storms
 
-**Storms** starts enabled unless another weather setting was saved. It checks for named and numbered tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select the storm imagery or open **About > Storm reports** to see UTC positions and source links. Use **Show on map** in a report to display that storm's available imagery and track. If only one position is available, no track is drawn. The line connects reports without estimating the exact path between them or extending it into the future. Select **None** or another weather layer to disable the layer and its feed requests. Positions older than 48 hours are excluded. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
+**Storms** starts enabled unless another weather setting was saved. It checks for named and numbered tropical storms, hurricanes, typhoons, and cyclones from [NASA EONET](https://eonet.gsfc.nasa.gov/). Select the storm imagery or open **Settings > Storm reports** to see UTC positions and source links. Use **Show on map** in a report to display that storm's available imagery and track. If only one position is available, no track is drawn. The line connects reports without estimating the exact path between them or extending it into the future. Select **None** or another weather layer to disable the layer and its feed requests. Positions older than 48 hours are excluded. That cutoff controls what the map displays, not whether a storm is active. An empty or unavailable feed does not mean there are no storms worldwide.
 
 Reports refresh every 15 minutes while the layer is enabled and the page is visible, and when the browser reconnects. Storm reports aren't cached for offline use. Use the [WMO regional advisory centers](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/tropical-cyclone-programme-tcp/latest-advisories-rsmcs-and-tcwcs) and your local weather service for official guidance.
 
@@ -63,7 +63,7 @@ The most recently reported storm within GOES coverage automatically loads up to 
 
 ## Weather systems
 
-Select **Wind** on the right or press **W**. The experimental layer is off by default and makes no weather-model requests while off. Global modeled 10 m wind speeds are colored green (20–33 knots), yellow (34–47), orange (48–63), and red (64+); winds below 20 knots are unshaded. The colors are a visualization of speed, not an official warning scale or storm classification. Strong winds can occur outside a selected low. The blue **L** marks a selected modeled low's center and central pressure in hPa.
+Select **Wind** in Settings or press **W**. The experimental layer is off by default and makes no weather-model requests while off. Global modeled 10 m wind speeds are colored green (20–33 knots), yellow (34–47), orange (48–63), and red (64+); winds below 20 knots are unshaded. The colors are a visualization of speed, not an official warning scale or storm classification. Strong winds can occur outside a selected low. The blue **L** marks a selected modeled low's center and central pressure in hPa.
 
 The browser fetches mean sea-level pressure, 10 m wind components, and surface height from the [NOAA GFS one-degree analysis](https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/) via the [NOAA Open Data archive](https://registry.opendata.aws/noaa-gfs-bdp-pds/). It requests only the four needed GRIB2 fields. The global analysis covers land and ocean; the display looks for compact closed lows with cyclonic near-surface winds between 20 and 78 degrees latitude in each hemisphere. It excludes high-terrain centers, merges nearby candidates, and limits the display to six lows per hemisphere. A broad, tropical, frontal, weak, or small system can be missed; a modeled low is not necessarily a storm.
 
@@ -85,7 +85,7 @@ The priority is an uncluttered Earth display with clear data provenance and offl
 
 ## ISS
 
-The ISS layer starts enabled and can be turned off using **ISS** on the right. It fetches orbital elements from CelesTrak every 30 minutes, trying the [Where the ISS at? TLE API](https://wheretheiss.at/w/developer) if the primary feed fails, and uses satellite.js to estimate the ground track and position. About shows the source, element epoch, and approximate coordinates. A refresh warning appears only if both feeds fail. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
+The ISS layer starts enabled and can be turned off using **ISS** in Settings. It fetches orbital elements from CelesTrak every 30 minutes, trying the [Where the ISS at? TLE API](https://wheretheiss.at/w/developer) if the primary feed fails, and uses satellite.js to estimate the ground track and position. Settings shows the source, element epoch, and approximate coordinates. A refresh warning appears only if both feeds fail. The last elements are stored locally for offline use; elements over one day old are flagged and positions more than three days from their epoch are hidden. The estimate is not suitable for navigation or satellite operations.
 
 ## Develop
 
@@ -105,6 +105,22 @@ npm run preview
 ```
 
 The build includes TypeScript checking and generates a versioned offline cache. Offline operation is tested against the production preview, not the development server. To reproduce the bundled NASA texture downloads, run `node scripts/download-textures.mjs`; normal builds use the committed images and do not contact NASA.
+
+### Experimental local launcher
+
+With Go 1.23 or newer installed, `npm run build:local` embeds the production app in `build/geoclock` (`build/geoclock.exe` on Windows). Run it to start a loopback-only server and open the default browser. Use `geoclock --no-browser` to start without opening a browser, and `geoclock quit` to stop the server. It uses port 47781 and reports an error if another service owns that port.
+
+Open **Settings > Local imagery storage** to choose a budget (10 GiB suggested, or no configured limit) and which visited NASA terrain, NASA observed night-light, rendered SUPR-NTL tiles, and Sentinel-2 byte ranges to save. The panel reports the exact saved file bytes and lets you clear each dataset. When the limit is reached, saving pauses until you choose how to proceed; existing data is not evicted automatically. Turning off new caching does not remove saved tiles. Unvisited or incomplete Sentinel-2 areas may fall back to NASA offline.
+
+The bundled app remains available without internet while the launcher is running. No service worker is registered for local app versions; the hosted edition retains its own worker. In Settings, two optional NASA GIBS overview packs cover the world at the coarsest zoomed level. The optional [MindEarth SUPR-NTL 2025](https://doi.org/10.5281/zenodo.24776933) pack includes the native 137 m modeled data and all pyramid levels; it is measured from the provider's public inventory, not from an estimate based on rendered tiles. It is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and uses NASA Black Marble VNP46A2 and Copernicus Sentinel-2 inputs.
+
+For high-resolution terrain, save a regional Sentinel-2 pack per MGRS grid cell, 2025 quarter, and resolution. GeoClock measures and stores the selected overview's cloud-optimized TIFF blocks for the three visible bands, rather than the full files, and keeps blocks shared with other packs. A saved overview can be coarser than the requested map detail; there may be gaps beyond the saved cells. Contains modified Copernicus Sentinel data 2025 from the Taylor Geospatial Source Cooperative [mosaic mirror](https://s2.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics). All packs are opt-in. Pause a download and measure again to reuse completed data; failed or interrupted downloads are not marked complete.
+
+**Application updates.** Launchers built with `GEOCLOCK_RELEASE_PUBLIC_KEY` (base64 of the raw 32-byte Ed25519 public key) check the latest GeoClock GitHub release for signed `web-<sequence>` builds. A verified update waits for confirmation in Settings. Switching opens the selected version in the current tab; other open tabs keep their versioned assets. Settings can also roll back to the previous version. Developer builds without a trusted publisher do not download app updates.
+
+**Packaging.** The **Build local launcher candidates** workflow creates an Inno Setup EXE (per-user install), a macOS DMG containing `GeoClock.app`, and a Debian package for x64 and ARM64. These are unsigned development candidates, not public releases. Debian users need a graphical desktop, a default browser and `xdg-utils`. Windows and Debian provide a Quit shortcut/action; on macOS, run `GeoClock.app/Contents/MacOS/geoclock quit` from Terminal. Quit before uninstalling. Uninstalling keeps local data by default. To remove it, use the individual clear buttons in Settings or, after quitting, remove the GeoClock data folder: `%APPDATA%\GeoClock` on Windows, `~/Library/Application Support/GeoClock` on macOS, or `$XDG_CONFIG_HOME/GeoClock` (default `~/.config/GeoClock`) on Linux. Browser preferences are separate; clear site data for `http://127.0.0.1:47781` only if you also want to reset them.
+
+**Release prerequisites.** Protect the `app-release` GitHub environment with required reviewers and restrict release tags to reviewed commits. Keep the Ed25519 PKCS#8 PEM private key in its `GEOCLOCK_RELEASE_PRIVATE_KEY` secret and the matching raw public key in the repository variable `GEOCLOCK_RELEASE_PUBLIC_KEY`. The `web-*` workflow signs the manifest, publishes the archive separately from Pages, and marks it latest. Publish launcher releases without changing the latest app tag. Rotate a compromised or retired key by distributing a newly signed launcher containing the replacement key; old launchers do not trust the new key. A fresh launcher is also the offline recovery path if a key is lost. Public launcher distribution still requires Windows signing and macOS Developer ID signing/notarization, plus install/uninstall tests on each target.
 
 ## World-clock references
 
