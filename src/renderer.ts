@@ -1,5 +1,6 @@
 import { seasonalBlend, solarPosition } from './solar';
 import type { MapView } from './map-view';
+import { loadOceanRelief, oceanChannel, oceanShade, OCEAN_COAST, OCEAN_DEPTH, OCEAN_RELIEF_FILE, OCEAN_SHELF } from './ocean-relief';
 
 const WIDTH = 1440;
 const HEIGHT = WIDTH / 2;
@@ -7,9 +8,6 @@ const RAD = Math.PI / 180;
 const PROFILE_WIDTHS = [1440, 1920, 2560, 3200, 3840];
 const FAST_GPU_MS = 22;
 const MAX_GPU_MS = 70;
-const OCEAN_COAST = [38, 112, 132];
-const OCEAN_SHELF = [18, 75, 103];
-const OCEAN_DEPTH = [6, 39, 67];
 const latSin = Float64Array.from({ length: HEIGHT }, (_, y) => Math.sin((90 - (y + 0.5) * 180 / HEIGHT) * RAD));
 const latCos = Float64Array.from(latSin, (sine) => Math.sqrt(Math.max(0, 1 - sine * sine)));
 const longitudes = Float64Array.from({ length: WIDTH }, (_, x) => (-180 + (x + 0.5) * 360 / WIDTH) * RAD);
@@ -37,7 +35,6 @@ interface GpuBackend {
   blend: WebGLUniformLocation | null;
   brightness: WebGLUniformLocation | null;
   lights: WebGLUniformLocation | null;
-  relief: WebGLUniformLocation | null;
   placeholder: WebGLTexture;
   widths: number[];
   targetIndex: number;
@@ -67,7 +64,6 @@ uniform float u_cosDeclination;
 uniform float u_blend;
 uniform float u_brightness;
 uniform bool u_lights;
-uniform bool u_relief;
 out vec4 outColor;
 void main() {
   const float PI = 3.141592653589793;
@@ -83,21 +79,20 @@ void main() {
   float daylight = t * t * (3.0 - 2.0 * t);
   float surfaceLight = u_brightness + (1.0 - u_brightness) * daylight;
   vec3 color = mix(first, second, u_blend);
-  if (u_relief) {
-    vec2 texel = 1.0 / vec2(textureSize(u_reliefTexture, 0));
-    vec4 reliefSample = texture(u_reliefTexture, uv);
-    float depth = reliefSample.r;
-    float shallowMix = min(1.0, depth * 4.0);
-    float deepMix = max(0.0, (depth - 0.25) / 0.75);
-    float west = texture(u_reliefTexture, vec2(fract(uv.x - texel.x), uv.y)).r;
-    float east = texture(u_reliefTexture, vec2(fract(uv.x + texel.x), uv.y)).r;
-    float north = texture(u_reliefTexture, vec2(uv.x, min(1.0, uv.y + texel.y))).r;
-    float south = texture(u_reliefTexture, vec2(uv.x, max(0.0, uv.y - texel.y))).r;
-    float shade = clamp(0.96 + (west - east + south - north) * 0.18, 0.86, 1.08);
-    vec3 ocean = mix(vec3(38.0, 112.0, 132.0), vec3(18.0, 75.0, 103.0), shallowMix);
-    ocean = mix(ocean, vec3(6.0, 39.0, 67.0), deepMix) * shade / 255.0;
-    color = mix(color, ocean, reliefSample.a);
-  }
+  vec2 texel = 1.0 / vec2(textureSize(u_reliefTexture, 0));
+  vec4 reliefSample = texture(u_reliefTexture, uv);
+  float depth = reliefSample.r;
+  float shallowMix = min(1.0, depth * 4.0);
+  float deepMix = max(0.0, (depth - 0.25) / 0.75);
+  float west = texture(u_reliefTexture, vec2(fract(uv.x - texel.x), uv.y)).r;
+  float east = texture(u_reliefTexture, vec2(fract(uv.x + texel.x), uv.y)).r;
+  float north = texture(u_reliefTexture, vec2(uv.x, min(1.0, uv.y + texel.y))).r;
+  float south = texture(u_reliefTexture, vec2(uv.x, max(0.0, uv.y - texel.y))).r;
+  float shade = clamp(0.96 + (west - east + south - north) * 0.18, 0.86, 1.08);
+  vec3 ocean = mix(vec3(${OCEAN_COAST.map((channel) => channel.toFixed(1)).join(', ')}),
+    vec3(${OCEAN_SHELF.map((channel) => channel.toFixed(1)).join(', ')}), shallowMix);
+  ocean = mix(ocean, vec3(${OCEAN_DEPTH.map((channel) => channel.toFixed(1)).join(', ')}), deepMix) * shade / 255.0;
+  color = mix(color, ocean, reliefSample.a);
   color *= surfaceLight;
   if (u_lights) color += texture(u_nightTexture, uv).rgb * (1.0 - daylight) * 0.9;
   outColor = vec4(min(color, 1.0), 1.0);
@@ -165,7 +160,6 @@ function createGpuBackend(canvas: HTMLCanvasElement): GpuBackend | undefined {
     blend: locations('u_blend'),
     brightness: locations('u_brightness'),
     lights: locations('u_lights'),
-    relief: locations('u_relief'),
     placeholder,
     widths,
     targetIndex: 0,
@@ -179,7 +173,6 @@ export class EarthRenderer {
   private gpu: GpuBackend | undefined;
   private readonly textures = new Map<number, Promise<Uint8ClampedArray>>();
   private readonly gpuTextures = new Map<number, Promise<WebGLTexture>>();
-  private oceanRelief: Promise<Uint8ClampedArray> | undefined;
   private generation = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -240,7 +233,7 @@ export class EarthRenderer {
     return target < 0 ? gpu.widths.length - 1 : target;
   }
 
-  private renderGpu(date: Date, view: MapView, blend: number, brightness: number, lights: boolean, relief: boolean) {
+  private renderGpu(date: Date, view: MapView, blend: number, brightness: number, lights: boolean) {
     const gpu = this.gpu!;
     const { gl } = gpu;
     const sun = solarPosition(date);
@@ -255,7 +248,7 @@ export class EarthRenderer {
     gl.bindTexture(gl.TEXTURE_2D, lights ? this.currentGpuTextures[2] : gpu.placeholder);
     gl.uniform1i(gpu.nightTexture, 2);
     gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D, relief ? this.currentGpuTextures[3] : gpu.placeholder);
+    gl.bindTexture(gl.TEXTURE_2D, this.currentGpuTextures[3]);
     gl.uniform1i(gpu.reliefTexture, 3);
     gl.uniform1f(gpu.shift, view.longitude / 360);
     gl.uniform1f(gpu.invZoom, 1 / view.zoom);
@@ -266,7 +259,6 @@ export class EarthRenderer {
     gl.uniform1f(gpu.blend, blend);
     gl.uniform1f(gpu.brightness, brightness);
     gl.uniform1i(gpu.lights, Number(lights));
-    gl.uniform1i(gpu.relief, Number(relief));
     gpu.targetIndex = this.targetProfile();
     let profile = Math.min(gpu.profileIndex, gpu.targetIndex);
     for (let attempt = 0; attempt < gpu.widths.length + 1; attempt++) {
@@ -297,15 +289,14 @@ export class EarthRenderer {
   private currentGpuTextures: WebGLTexture[] = [];
 
   private async drawGpu(
-    date: Date, view: MapView, lights: boolean, brightness: number, oceanRelief: boolean, generation: number,
+    date: Date, view: MapView, lights: boolean, brightness: number, generation: number,
   ): Promise<boolean> {
     const blend = seasonalBlend(date);
     const loaded = await Promise.all([
       this.gpuTexture(blend.first, `${String(blend.first).padStart(2, '0')}.jpg`, 'Earth texture'),
       this.gpuTexture(blend.second, `${String(blend.second).padStart(2, '0')}.jpg`, 'Earth texture'),
       lights ? this.gpuTexture(0, 'night.jpg', 'Night lights') : Promise.resolve(this.gpu!.placeholder),
-      oceanRelief ? this.gpuTexture(-1, 'ocean-relief.png', 'NOAA ocean relief')
-        : Promise.resolve(this.gpu!.placeholder),
+      this.gpuTexture(-1, OCEAN_RELIEF_FILE, 'NOAA ocean relief'),
     ]).catch((cause: unknown) => {
       if (generation !== this.generation) return null;
       throw cause;
@@ -313,7 +304,7 @@ export class EarthRenderer {
     if (!loaded || generation !== this.generation) return false;
     const [first, second, night, relief] = loaded;
     this.currentGpuTextures = [first, second, night, relief];
-    this.renderGpu(date, view, blend.mix, brightness, lights, oceanRelief);
+    this.renderGpu(date, view, blend.mix, brightness, lights);
     for (const [key, task] of this.gpuTextures) {
       if (key > 0 && key !== blend.first && key !== blend.second) {
         this.gpuTextures.delete(key);
@@ -344,39 +335,19 @@ export class EarthRenderer {
     return task;
   }
 
-  private reliefTexture(): Promise<Uint8ClampedArray> {
-    if (!this.oceanRelief) {
-      const task = (async () => {
-        const response = await fetch(`${import.meta.env.BASE_URL}textures/ocean-relief.png`);
-        if (!response.ok) throw new Error(`NOAA ocean relief could not be loaded (${response.status}). Reconnect and reload.`);
-        const image = await createImageBitmap(await response.blob());
-        const canvas = document.createElement('canvas');
-        canvas.width = WIDTH;
-        canvas.height = HEIGHT;
-        const ctx = context(canvas);
-        ctx.drawImage(image, 0, 0, WIDTH, HEIGHT);
-        image.close();
-        return ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
-      })();
-      this.oceanRelief = task;
-      task.catch(() => { if (this.oceanRelief === task) this.oceanRelief = undefined; });
-    }
-    return this.oceanRelief;
-  }
-
-  async draw(date: Date, view: MapView, lights: boolean, brightness: number, oceanRelief = true): Promise<boolean> {
+  async draw(date: Date, view: MapView, lights: boolean, brightness: number): Promise<boolean> {
     const generation = ++this.generation;
-    if (this.gpu) return this.drawGpu(date, view, lights, brightness, oceanRelief, generation);
+    if (this.gpu) return this.drawGpu(date, view, lights, brightness, generation);
     const blend = seasonalBlend(date);
     const loaded = await Promise.all([
       this.texture(blend.first), this.texture(blend.second), lights ? this.texture(0) : null,
-      oceanRelief ? this.reliefTexture() : null,
+      loadOceanRelief(),
     ]).catch((cause: unknown) => {
       if (generation !== this.generation) return null;
       throw cause;
     });
     if (!loaded) return false;
-    const [first, second, night, relief] = loaded;
+    const [first, second, night, { data: relief }] = loaded;
     if (generation !== this.generation) return false;
     for (const month of this.textures.keys()) {
       if (month !== 0 && month !== blend.first && month !== blend.second) this.textures.delete(month);
@@ -409,34 +380,25 @@ export class EarthRenderer {
         const index = (y * WIDTH + x) * 4;
         const source = (sourceY * WIDTH + textureX0[x]) * 4;
         const nextSource = (sourceY * WIDTH + textureX1[x]) * 4;
-        const reliefMix = relief
-          ? (relief[source + 3] * (1 - textureMix[x]) + relief[nextSource + 3] * textureMix[x]) / 255
-          : 0;
-        const depth = relief
-          ? (relief[source] * (1 - textureMix[x]) + relief[nextSource] * textureMix[x]) / 255
-          : 0;
+        const reliefMix = (relief[source + 3] * (1 - textureMix[x]) + relief[nextSource + 3] * textureMix[x]) / 255;
+        const depth = (relief[source] * (1 - textureMix[x]) + relief[nextSource] * textureMix[x]) / 255;
         const sine = a + b * lonCos[x];
         const t = Math.max(0, Math.min(1, (sine + 0.105) / 0.157));
         const daylight = t * t * (3 - 2 * t);
         const surfaceLight = brightness + (1 - brightness) * daylight;
         const shallowMix = Math.min(1, depth * 4);
         const deepMix = Math.max(0, (depth - 0.25) / 0.75);
-        const west = relief ? relief[(sourceY * WIDTH + (textureX0[x] + WIDTH - 1) % WIDTH) * 4] / 255 : 0;
-        const east = relief ? relief[(sourceY * WIDTH + (textureX0[x] + 1) % WIDTH) * 4] / 255 : 0;
-        const north = relief ? relief[(Math.max(0, sourceY - 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
-        const south = relief ? relief[(Math.min(HEIGHT - 1, sourceY + 1) * WIDTH + textureX0[x]) * 4] / 255 : 0;
-        const reliefShade = Math.max(0.86, Math.min(1.08, 0.96 + (west - east + south - north) * 0.18));
+        const west = relief[(sourceY * WIDTH + (textureX0[x] + WIDTH - 1) % WIDTH) * 4] / 255;
+        const east = relief[nextSource] / 255;
+        const north = relief[(Math.max(0, sourceY - 1) * WIDTH + textureX0[x]) * 4] / 255;
+        const south = relief[(Math.min(HEIGHT - 1, sourceY + 1) * WIDTH + textureX0[x]) * 4] / 255;
+        const reliefShade = oceanShade(west, east, north, south);
         for (let channel = 0; channel < 3; channel++) {
           const firstColor = first[source + channel] * (1 - textureMix[x]) + first[nextSource + channel] * textureMix[x];
           const secondColor = second[source + channel] * (1 - textureMix[x]) + second[nextSource + channel] * textureMix[x];
           let color = firstColor * (1 - blend.mix) + secondColor * blend.mix;
-          if (relief && reliefMix > 0.5) {
-            const coast = OCEAN_COAST[channel];
-            const shelf = OCEAN_SHELF[channel];
-            const deep = OCEAN_DEPTH[channel];
-            const oceanColor = (coast * (1 - shallowMix) + shelf * shallowMix) * (1 - deepMix)
-              + deep * deepMix;
-            color = color * (1 - reliefMix) + oceanColor * reliefShade * reliefMix;
+          if (reliefMix > 0.5) {
+            color = color * (1 - reliefMix) + oceanChannel(channel, shallowMix, deepMix) * reliefShade * reliefMix;
           }
           const nightColor = night
             ? night[source + channel] * (1 - textureMix[x]) + night[nextSource + channel] * textureMix[x]

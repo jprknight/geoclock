@@ -17,15 +17,14 @@ import { initPrecipitation } from './precipitation';
 import { initMapDetail } from './map-detail';
 
 type WeatherOverlay = 'none' | 'wind' | 'storms' | 'precipitation';
-interface Settings { lights: boolean; estimatedLights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; oceanRelief: boolean; weatherOverlay: WeatherOverlay }
-const defaults: Settings = { lights: true, estimatedLights: false, cities: true, iss: true, brightness: 0.1, autoHide: true, oceanRelief: true, weatherOverlay: 'storms' };
+interface Settings { lights: boolean; estimatedLights: boolean; cities: boolean; iss: boolean; brightness: number; autoHide: boolean; weatherOverlay: WeatherOverlay }
+const defaults: Settings = { lights: true, estimatedLights: false, cities: true, iss: true, brightness: 0.1, autoHide: true, weatherOverlay: 'storms' };
 const error = element('error');
 const notice = element('notice');
 const canvas = element<HTMLCanvasElement>('earth');
 const map = element('map-stage');
 const brightness = element<HTMLInputElement>('brightness');
 const autoHide = element<HTMLInputElement>('auto-hide');
-const oceanRelief = element<HTMLInputElement>('ocean-relief');
 const lightsToggle = element<HTMLInputElement>('lights-toggle');
 const estimatedLights = element<HTMLInputElement>('estimated-lights');
 const citiesToggle = element<HTMLInputElement>('cities-toggle');
@@ -84,7 +83,6 @@ try {
       || ('cities' in stored && typeof stored.cities !== 'boolean')
       || ('estimatedLights' in stored && typeof stored.estimatedLights !== 'boolean')
       || ('iss' in stored && typeof stored.iss !== 'boolean')
-      || ('oceanRelief' in stored && typeof stored.oceanRelief !== 'boolean')
       || ('weather' in stored && typeof stored.weather !== 'boolean')
       || stored.brightness < 0.02 || stored.brightness > 0.3) {
       throw new Error('Invalid saved settings');
@@ -102,7 +100,6 @@ try {
       iss: 'iss' in stored ? stored.iss === true : defaults.iss,
       autoHide: stored.autoHide,
       brightness: stored.brightness,
-      oceanRelief: 'oceanRelief' in stored ? stored.oceanRelief === true : defaults.oceanRelief,
       weatherOverlay,
     };
   }
@@ -140,7 +137,7 @@ async function draw() {
   const view = target?.view ?? { ...WORLD_VIEW, longitude: solarPosition(date).longitude };
   try {
     await ensureTimezones();
-    if (await renderer.draw(date, view, settings.lights, settings.brightness, settings.oceanRelief)) {
+    if (await renderer.draw(date, view, settings.lights, settings.brightness)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
       mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights, settings.estimatedLights);
@@ -202,7 +199,6 @@ function updateSettingsUI() {
   brightness.value = String(settings.brightness);
   element('brightness-value').textContent = `${Math.round(settings.brightness * 100)}%`;
   autoHide.checked = settings.autoHide;
-  oceanRelief.checked = settings.oceanRelief;
   weatherOptions[settings.weatherOverlay].checked = true;
 }
 
@@ -213,11 +209,6 @@ lightsToggle.onchange = () => {
 };
 estimatedLights.onchange = () => {
   settings.estimatedLights = estimatedLights.checked;
-  saveSettings();
-  void draw();
-};
-oceanRelief.onchange = () => {
-  settings.oceanRelief = oceanRelief.checked;
   saveSettings();
   void draw();
 };

@@ -14,7 +14,7 @@ const shapes = [
 async function setUp(page: Page, estimated = false) {
   await page.addInitScript((estimatedLights) => {
     if (!localStorage.getItem('earth-settings')) localStorage.setItem('earth-settings', JSON.stringify({
-      lights: true, estimatedLights, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+      lights: true, estimatedLights, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     }));
   }, estimated);
   const images = await page.evaluate(() => {
