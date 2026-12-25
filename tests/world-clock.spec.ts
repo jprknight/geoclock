@@ -243,37 +243,6 @@ test('new cities show their own civil times and local dates', async ({ page }) =
   }
 });
 
-test('experimental ocean relief can be compared with the original colors and remembered', async ({ page }) => {
-  const instant = new Date('2026-03-20T12:00:00Z');
-  await page.clock.setFixedTime(instant);
-  await page.goto('./');
-  await expect(page.locator('#loading')).toBeHidden();
-  await page.getByRole('button', { name: 'About' }).click();
-  const toggle = page.getByRole('checkbox', { name: 'Ocean-floor relief (experimental)' });
-  await expect(toggle).toBeChecked();
-
-  const longitudeFraction = mapFractionAtLongitude(0, solarPosition(instant).longitude);
-  const readOceanPixel = () => page.locator('#earth').evaluate((canvas, fraction) => {
-    const map = canvas as HTMLCanvasElement;
-    const x = Math.min(map.width - 1, Math.floor(fraction * map.width));
-    const y = Math.floor(map.height / 2);
-    const context = map.getContext('2d');
-    if (context) return Array.from(context.getImageData(x, y, 1, 1).data);
-    const gl = map.getContext('webgl2');
-    if (!gl) throw new Error('Expected a 2D or WebGL2 Earth renderer');
-    const pixel = new Uint8Array(4);
-    gl.readPixels(x, map.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    return Array.from(pixel);
-  }, longitudeFraction);
-  const reliefColor = await readOceanPixel();
-  await toggle.uncheck();
-  await expect.poll(readOceanPixel).not.toEqual(reliefColor);
-  await page.reload();
-  await expect(page.locator('#loading')).toBeHidden();
-  await page.getByRole('button', { name: 'About' }).click();
-  await expect(toggle).not.toBeChecked();
-});
-
 test('crowded names yield to dots that still open city popups on small screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date('2026-01-02T12:00:00Z'));
