@@ -2,14 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { mapFractionAtLongitude, solarPosition } from '../src/solar';
 import { mapPosition, regionView } from '../src/map-view';
 import { blueMarbleTiles } from './fixtures';
-import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates } from './geographic-helpers';
+import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, northAmerica, snap, unitedStates, zoomOut } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
 async function zoomAt(page: Page, x: number, y: number) {
-  await page.keyboard.down('Control');
-  await page.mouse.dblclick(x, y);
-  await page.keyboard.up('Control');
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, -120);
 }
 
 for (const backend of ['WebGL 2', 'Canvas 2D']) {
@@ -80,9 +80,9 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
     await zoomAt(page, box.x + regionalPoint.x * box.width, box.y + regionalPoint.y * box.height);
     await expect(page.locator('#notice')).toHaveText('Australia');
     await expect.poll(async () => (await darwin.boundingBox())?.x).not.toBeCloseTo(regionalDarwin.x, 0);
-    await page.mouse.click(center.x, center.y);
+    await zoomOut(page);
     await expect.poll(async () => (await darwin.boundingBox())?.y).toBeCloseTo(regionalDarwin.y, 0);
-    await page.mouse.click(center.x, center.y);
+    await zoomOut(page);
     await expect.poll(sample).toEqual([255, 0, 0]);
     await expect(london).toBeVisible();
     await expect.poll(async () => (await darwin.boundingBox())?.x).toBeCloseTo(darwinBefore.x, 0);
@@ -130,7 +130,7 @@ test('snaps to country and subdivision views with solid outlines and dotted inte
   const miami = page.getByRole('button', { name: 'Local time in Miami' });
   await expect(miami).toBeVisible();
   await expect.poll(() => borderStyles(page, florida, floridaBorders)).toEqual(['dotted', 'solid']);
-  await page.locator('#earth').click();
+  await zoomOut(page);
   await expect.poll(countryStyles).toEqual(['dotted', 'solid', 'none']);
   await snap(page, unitedStates, -112, 51.5, 'Alberta, Canada');
   const alberta = regionView(-115, 54.4965, 0.9 * 180 / 11.007);
@@ -197,7 +197,7 @@ for (const [name, view, longitude, latitude, territory, names] of [
     await expect(borders).toBeVisible();
     await expect(countryNames).toBeHidden();
     if (name === 'Caribbean') {
-      await page.locator('#earth').click();
+      await zoomOut(page);
       await expect(countryNames).toBeVisible();
       await snap(page, view, -59.56, 13.17, 'Barbados');
       await expect(borders).toBeHidden();
@@ -214,7 +214,8 @@ test('keeps Bermuda borderless until parish zoom while preserving its regional n
   await page.goto('./');
   await expect(page.locator('#loading')).toBeHidden();
   const label = page.getByRole('button', { name: 'Local time in Hamilton', exact: true }).getByText('Hamilton', { exact: true });
-  await label.dblclick({ modifiers: ['Control'] });
+  await label.hover();
+  await page.mouse.wheel(0, -120);
   await expect(page.locator('#notice')).toHaveText('Bermuda region');
   await expect(page.locator('#map-stage')).toHaveClass(/\bregion-view\b/);
   const borders = page.locator('#country-borders');
@@ -321,6 +322,48 @@ test('scrolling over the map snaps in and back out', async ({ page }) => {
   await expect(stage).toHaveClass(/\bregion-view\b/);
   await page.mouse.wheel(0, 120);
   await expect(stage).not.toHaveClass(/\bregion-view\b/);
+});
+
+test('clicks inspect without zooming, while mouse dragging pans country and state views', async ({ page }) => {
+  const { x, y } = await gesturePoint(page);
+  const stage = page.locator('#map-stage');
+  const notice = page.locator('#notice');
+  await page.keyboard.down('Control');
+  await page.mouse.dblclick(x, y);
+  await page.keyboard.up('Control');
+  await expect(stage).not.toHaveClass(/\bregion-view\b/);
+  await expect(page.locator('#location')).toContainText('Sun altitude');
+
+  const instant = new Date('2026-03-20T18:00:00Z');
+  const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+  await snap(page, world, -81.65, 28.5, 'North America');
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  const map = page.locator('#earth');
+  const box = await map.boundingBox();
+  if (!box) throw new Error('Expected the country map');
+  const inspect = async () => {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    return page.locator('#location').textContent();
+  };
+  const before = await inspect();
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width * .45, box.y + box.height * .45);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .65, box.y + box.height * .55, { steps: 4 });
+    await page.mouse.up();
+    await expect(notice).toBeEmpty();
+    await expect(page.locator('#location')).toBeEmpty();
+  };
+  await drag();
+  await expect(stage).toHaveClass(/\bregion-view\b/);
+  await expect.poll(inspect).not.toBe(before);
+  await zoomOut(page);
+  await expect(page.getByRole('group', { name: 'Country names' }).getByText('Canada', { exact: true })).toBeVisible();
+  await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+  await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+  const stateBefore = await inspect();
+  await drag();
+  await expect.poll(inspect).not.toBe(stateBefore);
 });
 
 test.describe('touch zoom', () => {

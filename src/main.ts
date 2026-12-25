@@ -1,7 +1,7 @@
 import './style.css';
 import { element } from './dom';
 import { solarElevation, solarPosition } from './solar';
-import { mapCoordinates, WORLD_VIEW, type MapView } from './map-view';
+import { mapCoordinates, panView, WORLD_VIEW, type MapView } from './map-view';
 import { snapAt, type SnapTarget } from './geographic-snap';
 import { initCountryBorders } from './country-borders';
 import { initCountryLabels } from './country-labels';
@@ -56,6 +56,7 @@ let pendingDraws = 0;
 let renderedFrame: { date: Date; view: MapView } | undefined;
 const regionHistory: SnapTarget[] = [];
 let navigationVersion = 0;
+let panning = false;
 let idleTimer: ReturnType<typeof setTimeout>;
 let noticeTimer: ReturnType<typeof setTimeout>;
 let lastError = '';
@@ -140,9 +141,9 @@ async function draw() {
     if (await renderer.draw(date, view, settings.lights, settings.brightness)) {
       renderedFrame = { date, view };
       map.classList.toggle('region-view', view.zoom > 1);
-      mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights, settings.estimatedLights);
+      mapDetail.draw(view, canvas.width, date, target, settings.brightness, settings.lights, settings.estimatedLights, !panning);
       weatherSystems.draw(view, canvas.width);
-      precipitation.draw(view, canvas.width, target?.country?.code);
+      precipitation.draw(view, canvas.width, panning ? undefined : target?.country?.code);
       timezones?.draw(view, canvas.width, canvas.height);
       countryBorders.draw(target, canvas.width, canvas.height);
       countryLabels.draw(target?.kind === 'region' ? target : undefined);
@@ -276,19 +277,6 @@ function isMapHit(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest('#earth, .city-marker, #storm-image-details'));
 }
 
-map.addEventListener('click', (event) => {
-  if (event.ctrlKey && isMapHit(event.target)) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-}, { capture: true });
-
-map.addEventListener('dblclick', (event) => {
-  if (!event.ctrlKey || !isMapHit(event.target)) return;
-  event.preventDefault();
-  void zoomIn(event);
-});
-
 async function zoomIn(point: { clientX: number; clientY: number }) {
   if (!renderedFrame) return;
   const level = regionHistory.length;
@@ -323,8 +311,55 @@ function zoomOut() {
 
 initZoomGestures(map, isMapHit, zoomIn, zoomOut);
 
+let dragging: { id: number; x: number; y: number; view: MapView; moved: boolean } | undefined;
+let suppressClick = false;
+let panFrame = 0;
+canvas.addEventListener('pointerdown', (event) => {
+  const target = regionHistory.at(-1);
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !target || target.kind === 'region'
+    || !renderedFrame || renderedFrame.view !== target.view) return;
+  dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, view: target.view, moved: false };
+  suppressClick = false;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (!dragging || event.pointerId !== dragging.id) return;
+  const dx = event.clientX - dragging.x, dy = event.clientY - dragging.y;
+  if (!dragging.moved && Math.hypot(dx, dy) < 4) return;
+  const target = regionHistory.at(-1);
+  if (!target || target.kind === 'region') return;
+  if (!dragging.moved) {
+    dragging.moved = true;
+    panning = true;
+    clearTimeout(noticeTimer);
+    notice.textContent = '';
+    canvas.classList.add('panning');
+  }
+  const rect = canvas.getBoundingClientRect();
+  regionHistory[regionHistory.length - 1] = { ...target, view: panView(dragging.view, dx / rect.width, dy / rect.height) };
+  navigationVersion++;
+  if (!panFrame) panFrame = requestAnimationFrame(() => { panFrame = 0; viewChanged(); });
+});
+function endDrag(event: PointerEvent) {
+  if (!dragging || event.pointerId !== dragging.id) return;
+  suppressClick = dragging.moved;
+  dragging = undefined;
+  canvas.classList.remove('panning');
+  if (panning) {
+    panning = false;
+    cancelAnimationFrame(panFrame);
+    panFrame = 0;
+    viewChanged();
+  }
+  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('lostpointercapture', endDrag);
+
 canvas.onclick = (event) => {
-  if (!renderedFrame || zoomOut()) return;
+  if (suppressClick) { suppressClick = false; return; }
+  if (!renderedFrame || (regionHistory.length > 0 && renderedFrame.view !== regionHistory.at(-1)?.view)) return;
   const { latitude, longitude } = positionAt(event, renderedFrame.view);
   const sun = solarPosition(renderedFrame.date);
   const elevation = solarElevation(latitude, longitude, sun);

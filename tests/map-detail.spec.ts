@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mapPosition, regionView } from '../src/map-view';
 import { solarPosition } from '../src/solar';
 import { blueMarbleTiles, nightLightTiles } from './fixtures';
-import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
+import { florida, northAmerica, snap, unitedStates, zoomOut } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -110,8 +110,8 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and di
 
   const tileRequestCount = requests.length;
   await context.setOffline(true);
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await zoomOut(page);
+  await zoomOut(page);
   await expect(detail).toBeVisible();
   await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
   await expect(detail).toBeVisible();
@@ -127,8 +127,8 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and di
   await expect.poll(async () => detail.evaluate((canvas: HTMLCanvasElement) =>
     Array.from(canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data)))
     .toEqual([0, 81, 0, 255]);
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await zoomOut(page);
+  await zoomOut(page);
   await page.keyboard.press('Escape');
   await expect(detail).toBeHidden();
 });

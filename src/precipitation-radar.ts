@@ -8,10 +8,11 @@ type Sector = 'CONUS' | 'ALASKA' | 'HAWAII';
 type Scan = { id: number; time: number };
 type RadarFrame = Scan & { image: HTMLCanvasElement };
 
-function sectorFor({ longitude, latitude }: MapView): Sector {
-  if (latitude >= 50 && (longitude <= -129 || longitude >= 160)) return 'ALASKA';
-  if (latitude < 32 && longitude <= -150) return 'HAWAII';
-  return 'CONUS';
+export function radarSector({ longitude, latitude }: MapView): Sector | undefined {
+  if (latitude >= 50 && latitude <= 73 && (longitude <= -129 || longitude >= 170)) return 'ALASKA';
+  if (latitude >= 18 && latitude <= 23 && longitude >= -161 && longitude <= -154) return 'HAWAII';
+  if (latitude >= 24 && latitude <= 50 && longitude >= -126 && longitude <= -66) return 'CONUS';
+  return undefined;
 }
 
 const recent = (time: number) => time <= Date.now() && Date.now() - time < MAX_AGE;
@@ -109,7 +110,9 @@ export function initPrecipitationRadar(update: () => void) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
     const viewport = view;
     try {
-      const scan = await latestScan(sectorFor(viewport), signal);
+      const sector = radarSector(viewport);
+      if (!sector) throw new Error('The viewport is outside the NOAA radar sectors.');
+      const scan = await latestScan(sector, signal);
       const next = frame?.id === scan.id && frame.time === scan.time ? frame : await loadFrame(viewport, scan, signal);
       signal.throwIfAborted();
       frame = next;

@@ -5,6 +5,7 @@ import { mapPosition, type MapView } from './map-view';
 import bermudaDetail from './bermuda-detail.json';
 import { initEstimatedNight } from './estimated-night';
 import { shadeOcean } from './ocean-relief';
+import { initSentinelMosaic, MOSAIC_YEAR, type SentinelState } from './sentinel-mosaic';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
 const NIGHT_SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m';
@@ -26,6 +27,17 @@ type TileSource = {
   failedKey: string;
   request?: AbortController;
 };
+
+function sentinelStatus(state: SentinelState) {
+  switch (state) {
+    case 'loading': return 'Loading Sentinel-2 detail…';
+    case 'ready': return `Sentinel-2 ${MOSAIC_YEAR} quarterly mosaic; contains modified Copernicus Sentinel data`;
+    case 'partial': return `Sentinel-2 ${MOSAIC_YEAR} mosaic; some tiles unavailable`;
+    case 'offline': return 'Sentinel-2 detail needs a connection; using NASA imagery.';
+    case 'unavailable': return 'Sentinel-2 detail unavailable; using NASA imagery.';
+    default: return '';
+  }
+}
 
 function getContext(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('2d');
@@ -119,6 +131,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   let brightness = 0.1;
   let lights = true;
   let estimatedLights = false;
+  let allowRequests = true;
   let bermuda: ImageBitmap | undefined;
   let loadingBermuda = false;
   let bermudaFailed = false;
@@ -126,6 +139,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   let loadingGlobalLights = false;
   let globalLightsFailed = false;
   const estimated = initEstimatedNight(redraw);
+  const sentinel = initSentinelMosaic(redraw);
   const cache = (source: TileSource) => source.cache ??= typeof caches === 'undefined' ? Promise.resolve(undefined)
     : caches.open(source.cacheName).catch((cause: unknown) => {
       console.warn('NASA imagery cannot use the browser tile cache.', cause);
@@ -141,7 +155,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
   }
 
   function redraw() {
-    if (view && date) draw(view, frameWidth, date, target, brightness, lights, estimatedLights);
+    if (view && date) draw(view, frameWidth, date, target, brightness, lights, estimatedLights, allowRequests);
   }
 
   async function loadRegion(source: TileSource, plan: ReturnType<typeof tilePlan>) {
@@ -186,7 +200,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
   }
 
-  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget, nightBrightness = 0.1, showLights = true, showEstimates = false) {
+  function draw(viewport: MapView, renderedWidth: number, renderedDate: Date, selected?: SnapTarget, nightBrightness = 0.1, showLights = true, showEstimates = false, requestDetail = true) {
     view = viewport;
     date = renderedDate;
     target = selected;
@@ -194,19 +208,29 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     brightness = nightBrightness;
     lights = showLights;
     estimatedLights = showEstimates;
+    allowRequests = requestDetail;
     if (viewport.zoom <= 1) {
       canvas.hidden = true;
       status.hidden = true;
       resetTiles(surface);
       resetTiles(night);
       estimated.stop();
+      sentinel.stop();
       return;
     }
 
     const width = renderedWidth;
     const height = width / 2;
     const countryCode = selected?.kind === 'region' ? selected.detailCountryCode : selected?.country?.code;
-    const useBermuda = countryCode === bermudaDetail.countryCode;
+    const bermudaLongitude = (bermudaDetail.west + bermudaDetail.east) / 2;
+    const longitudeDistance = Math.abs(((bermudaLongitude - viewport.longitude + 540) % 360 + 360) % 360 - 180);
+    const halfWidth = 180 / viewport.zoom, halfHeight = 90 / viewport.zoom;
+    const useBermuda = countryCode === bermudaDetail.countryCode
+      && longitudeDistance < halfWidth + (bermudaDetail.east - bermudaDetail.west) / 2
+      && viewport.latitude + halfHeight > bermudaDetail.south
+      && viewport.latitude - halfHeight < bermudaDetail.north;
+    const contained = useBermuda && longitudeDistance + halfWidth <= (bermudaDetail.east - bermudaDetail.west) / 2
+      && viewport.latitude - halfHeight >= bermudaDetail.south && viewport.latitude + halfHeight <= bermudaDetail.north;
     const feather = useBermuda && selected?.kind === 'region';
     if (useBermuda && !bermuda && !bermudaFailed && !loadingBermuda) {
       loadingBermuda = true;
@@ -219,19 +243,22 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
       });
     }
 
-    const plan = !useBermuda || bermudaFailed || feather ? tilePlan(viewport, width) : undefined;
+    const sentinelState: SentinelState = useBermuda ? 'off' : sentinel.update(viewport, width, renderedDate, allowRequests);
+    if (useBermuda) sentinel.stop();
+    const plan = !contained || bermudaFailed || feather ? tilePlan(viewport, width) : undefined;
     const tiles = plan && surface.region?.key === plan.key ? surface.region.tiles : undefined;
     const local = useBermuda ? bermuda : undefined;
     if (!plan) resetTiles(surface);
-    else if (!tiles && plan.key !== surface.loadingKey && plan.key !== surface.failedKey) void loadRegion(surface, plan);
+    else if (allowRequests && !tiles && plan.key !== surface.loadingKey && plan.key !== surface.failedKey) void loadRegion(surface, plan);
 
     const message = local ? `Bermuda Sentinel-2 basemap: ${bermudaDetail.date}`
       : useBermuda && !bermudaFailed ? 'Loading Bermuda Sentinel-2 detail…'
       : plan?.key === surface.failedKey ? 'NASA detail unavailable; using the global texture.'
       : !tiles ? 'Loading NASA high-resolution detail…'
       : useBermuda ? 'Bermuda detail unavailable; using NASA Blue Marble.' : '';
-    status.textContent = message;
-    status.hidden = !message;
+    const combined = [message, sentinelStatus(sentinelState)].filter(Boolean).join(' · ');
+    status.textContent = combined;
+    status.hidden = !combined;
     canvas.hidden = !local && !tiles;
     if (canvas.hidden) {
       resetTiles(night);
@@ -246,12 +273,13 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     if (plan && tiles) {
       drawTiles(ctx, plan, tiles, viewport, width);
     }
+    if (sentinelState !== 'off') sentinel.paint(ctx, viewport, width);
     if (local) {
       const topLeft = mapPosition(viewport, bermudaDetail.west, bermudaDetail.north);
       const bottomRight = mapPosition(viewport, bermudaDetail.east, bermudaDetail.south);
       const x = topLeft.x * width, y = topLeft.y * height;
       const w = (bottomRight.x - topLeft.x) * width, h = (bottomRight.y - topLeft.y) * height;
-      if (feather) {
+      if (w > 0 && h > 0 && feather) {
         const cropWidth = Math.ceil(w), cropHeight = Math.ceil(h);
         mask.width = cropWidth;
         mask.height = cropHeight;
@@ -269,7 +297,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
         }
         maskContext.globalCompositeOperation = 'source-over';
         ctx.drawImage(mask, x, y, w, h);
-      } else {
+      } else if (w > 0 && h > 0) {
         ctx.drawImage(local, x, y, w, h);
       }
     }
@@ -341,7 +369,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     }
     const plan = tilePlan(viewport, canvas.width);
     const tiles = night.region?.key === plan.key ? night.region.tiles : undefined;
-    if (!tiles && plan.key !== night.loadingKey && plan.key !== night.failedKey) void loadRegion(night, plan);
+    if (allowRequests && !tiles && plan.key !== night.loadingKey && plan.key !== night.failedKey) void loadRegion(night, plan);
     if (night.failedKey === plan.key) {
       status.textContent = `${status.hidden ? '' : `${status.textContent} · `}Detailed night lights unavailable; ${globalLightsFailed ? 'global lights are also unavailable.' : 'using global lights.'}`;
       status.hidden = false;
@@ -367,7 +395,7 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
           (north - 90) * pixelsPerDegree, 360 * pixelsPerDegree, 180 * pixelsPerDegree);
       }
     }
-    if (showEstimates) {
+    if (showEstimates && allowRequests) {
       const state = estimated.draw(lightsContext, viewport, canvas.width);
       const message = state === 'ready' ? 'Estimated night lights: MindEarth 2025; NASA 2016 where available in gaps.'
         : state === 'loading' ? 'Loading estimated night lights; using available fallback.'

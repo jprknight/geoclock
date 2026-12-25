@@ -42,8 +42,16 @@ export async function snap(page: Page, view: MapView, longitude: number, latitud
   const box = await page.locator('#earth').boundingBox();
   if (!box) throw new Error('Expected the world map');
   const position = mapPosition(view, longitude, latitude);
-  await page.keyboard.down('Control');
-  await page.mouse.dblclick(box.x + box.width * position.x, box.y + box.height * position.y);
-  await page.keyboard.up('Control');
+  await page.mouse.move(box.x + box.width * position.x, box.y + box.height * position.y);
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, -120);
   await expect(page.locator('#notice')).toHaveText(name);
+}
+
+export async function zoomOut(page: Page) {
+  const box = await page.locator('#earth').boundingBox();
+  if (!box) throw new Error('Expected the world map');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, 120);
 }

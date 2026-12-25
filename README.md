@@ -2,7 +2,7 @@
 
 **Beautiful when nobody is interacting. Informative when someone explores.**
 
-A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS and NOAA MRMS for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
+A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS, NOAA MRMS and Environment and Climate Change Canada for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
 ## Available now
 
@@ -23,7 +23,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Auto-hiding controls, keyboard shortcuts, and fullscreen.
 - Recovery when browser connectivity or the Canvas graphics context returns.
 - Select a location for coordinates, solar altitude, and daylight/twilight/night classification.
-- Scroll up, spread two fingers, or **Ctrl**-double-click land to snap to a region, then the selected country, then its state or other first-level subdivision. Scroll down, pinch two fingers together, or click the zoomed map to step out. Press **Esc** to return to the rolling world view. Country framing focuses on the selected landmass and nearby islands, so distant territories may be omitted. Simplified boundaries are approximate; some small places or subdivisions may not be represented. NASA GIBS provides higher-resolution Blue Marble terrain and Black Marble night-light tiles for zoomed views; tiles are loaded on demand, cached locally, and blended with calculated sunlight. The static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
+- Scroll up or spread two fingers to snap to a region, then the selected country, then its state or other first-level subdivision. Scroll down or pinch two fingers together to step out. Drag with the left mouse button to pan in country and subdivision views; press **Esc** to return to the rolling world view. Country framing focuses on the selected landmass and nearby islands, so distant territories may be omitted. Simplified boundaries are approximate; some small places or subdivisions may not be represented. NASA GIBS provides higher-resolution Blue Marble terrain and Black Marble night-light tiles for zoomed views; tiles are loaded on demand, cached locally, and blended with calculated sunlight. The static regional basemap is not the seasonal blend, a current satellite image, or street-level mapping. The lower-resolution global textures remain the offline fallback.
 - Central America and the Caribbean have separate regional views. Zoom near Bermuda or on the **Hamilton** marker to open its local region, then zoom again for the territory and a parish or municipality.
 - Region views show solid white country outlines and country names where they fit. Country and subdivision views show only the selected country's solid white outline and dotted state or province borders. The world view omits political borders.
 - Bermuda and other mapped islands under 1,000 km² without land borders omit white lines in region and country views. Regional names and subdivision-view borders remain available.
@@ -76,6 +76,8 @@ Select **Precipitation** to see NASA IMERG satellite-estimated rain and snow rat
 The layer fetches data only when selected. **Play recent rain and snow** loads up to two earlier hourly snapshots on demand and then returns to the latest frame. Only the latest successful frame is saved for offline reloads. It is marked stale if a refresh fails or the tab goes offline, and is hidden when it reaches 24 hours old.
 
 Zoom into the United States or a US state with **Precipitation** on to switch to [NOAA MRMS weather radar](https://radar.weather.gov/) when a recent scan is available. GeoClock checks for a new scan every five minutes in those views and labels it with its own UTC scan time. The radar legend shows echo strength (dBZ), not rain rate or rain versus snow. Clear areas may be dry or may lack coverage. Radar older than 30 minutes is not used; NASA IMERG remains the fallback if radar is unavailable, including offline when an IMERG frame is cached. Recent playback is for IMERG, not radar.
+
+In supported Canadian country and province views, [Environment and Climate Change Canada's North American radar](https://eccc-msc.github.io/open-data/en/msc-data/obs_radar/readme_radar_geomet/) supplies a precipitation-type estimate derived from radar and a temperature model. Expand its legend for colors and intensity. Uncolored areas may be dry or outside radar coverage. The badge shows the radar product time, not the current time; scans older than 30 minutes fall back to IMERG. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 
 ## Scope and roadmap
 
@@ -131,3 +133,9 @@ Bundled imagery is resized NASA material, separate from the application source. 
 - **Geographic snapping:** public-domain Natural Earth [countries](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/) and [states and provinces](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/), simplified from the linked GeoJSON snapshot.
 - **ISS orbital elements:** [CelesTrak](https://celestrak.org/NORAD/elements/), propagated with [satellite.js](https://github.com/shashwatak/satellite-js).
 - Exact resized download URLs are recorded in `scripts/download-textures.mjs`.
+
+## Sentinel-2 sharper imagery
+
+For small areas (or larger ones on high-resolution displays), GeoClock automatically overlays the [2025 Sentinel-2 quarterly cloudless mosaic](https://source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics), matched to the displayed season where available. The mosaic is not live and requires a connection (about 30-40 MB per deep-zoom view). NASA imagery remains the fallback, including offline. Quarterly composites can show seams or color steps where coverage ends, especially along coasts. Contains modified Copernicus Sentinel data 2025, via Taylor Geospatial on Source Cooperative.
+
+Regenerate `public/geography/sentinel-2025-tiles.bin` with `python scripts/build-sentinel-index.py` (requires DuckDB for Python). The index is excluded from the offline precache.
