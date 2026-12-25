@@ -4,6 +4,7 @@ import { solarPosition } from './solar';
 import { mapPosition, type MapView } from './map-view';
 import bermudaDetail from './bermuda-detail.json';
 import { initEstimatedNight } from './estimated-night';
+import { shadeOcean } from './ocean-relief';
 
 const SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m';
 const NIGHT_SERVICE = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Night_Lights/default/2016-01-01/500m';
@@ -56,7 +57,8 @@ function tilePlan({ longitude, latitude, zoom }: MapView, width: number) {
 
 async function loadTile(source: TileSource, cache: Cache | undefined, level: number, columns: number, x: number, y: number, signal: AbortSignal) {
   signal.throwIfAborted();
-  const url = `${source.service}/${level}/${y}/${((x % columns) + columns) % columns}.${source.extension}`;
+  const column = ((x % columns) + columns) % columns;
+  const url = `${source.service}/${level}/${y}/${column}.${source.extension}`;
   const cached = await cache?.match(url);
   let response = cached;
   if (!response) {
@@ -64,7 +66,7 @@ async function loadTile(source: TileSource, cache: Cache | undefined, level: num
     if (!response.ok) throw new Error(`NASA tile returned HTTP ${response.status}.`);
   }
   const cacheCopy = cached ? undefined : response.clone();
-  const image = await createImageBitmap(await response.blob());
+  let image = await createImageBitmap(await response.blob());
   if (image.width !== TILE_SIZE || image.height !== TILE_SIZE) {
     image.close();
     throw new Error('NASA detail tile dimensions changed.');
@@ -75,6 +77,13 @@ async function loadTile(source: TileSource, cache: Cache | undefined, level: num
   }
   if (cache && cacheCopy) await cache.put(url, cacheCopy)
     .catch((cause: unknown) => console.warn('NASA detail tile could not be cached.', cause));
+  if (!signal.aborted && source.service === SERVICE) {
+    const span = 360 / columns;
+    image = await shadeOcean(image, {
+      west: -180 + column * span, east: -180 + (column + 1) * span,
+      north: 90 - y * span, south: 90 - (y + 1) * span,
+    });
+  }
   if (signal.aborted) {
     image.close();
     signal.throwIfAborted();
@@ -90,7 +99,7 @@ async function loadBermudaDetail() {
     image.close();
     throw new Error('Bermuda detail dimensions do not match its bounds.');
   }
-  return image;
+  return shadeOcean(image, bermudaDetail);
 }
 
 export function initMapDetail(canvas: HTMLCanvasElement) {

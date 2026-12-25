@@ -5,7 +5,7 @@ import { bermudaCountry, bermudaRegion, borderStyles, florida, floridaBorders, n
 
 test('geographic snapping remains available after an offline reload', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const instant = new Date('2026-03-20T18:00:00Z');
   await page.clock.setFixedTime(instant);
@@ -44,6 +44,7 @@ test('geographic snapping remains available after an offline reload', async ({ p
     const ocean = await readPixel(view, -64.89, 32.35);
     expect(land[3]).toBe(255);
     expect(ocean[3]).toBe(255);
+    expect(ocean[1]).toBeGreaterThan(75);
     expect(land[0]).toBeGreaterThan(ocean[0] + 20);
   }
   await expectSharpCoast(bermudaRegion);

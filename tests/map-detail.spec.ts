@@ -2,13 +2,68 @@ import { expect, test } from '@playwright/test';
 import { mapPosition, regionView } from '../src/map-view';
 import { solarPosition } from '../src/solar';
 import { blueMarbleTiles, nightLightTiles } from './fixtures';
-import { northAmerica, snap, unitedStates } from './geographic-helpers';
+import { florida, northAmerica, snap, unitedStates } from './geographic-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
+test('ocean relief stays enabled from world to state zoom and leaves land pixels alone', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+    lights: false, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+  })));
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#020514';
+    ctx.fillRect(0, 0, 512, 512);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const body = Buffer.from(image, 'base64');
+  await page.route(blueMarbleTiles, (route) => route.fulfill({ contentType: 'image/png', body }));
+  await page.route(/\/textures\/\d{2}\.jpg$/, (route) => route.fulfill({ contentType: 'image/png', body }));
+  const instant = new Date('2026-03-20T18:00:00Z');
+  const world = { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 };
+  const gulf = [-85.2, 24.9] as const;
+  const shelf = [-83.3, 27.5] as const;
+  const land = [-81.65, 28.5] as const;
+  await page.clock.setFixedTime(instant);
+  await page.goto('./');
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.locator('#about-toggle').click();
+  await expect(page.getByRole('checkbox', { name: /ocean.floor relief/i })).toHaveCount(0);
+  await page.locator('#about-close').click();
+
+  const pixel = (layer: string, view: ReturnType<typeof regionView>, point: readonly [number, number]) =>
+    page.locator(layer).evaluate((canvas: HTMLCanvasElement, { x, y }) => {
+      const column = Math.floor(x * canvas.width), row = Math.floor(y * canvas.height);
+      const gl = canvas.id === 'earth' ? canvas.getContext('webgl2') : null;
+      if (gl) {
+        const rgba = new Uint8Array(4);
+        gl.readPixels(column, canvas.height - 1 - row, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        return Array.from(rgba);
+      }
+      return Array.from(canvas.getContext('2d')!.getImageData(column, row, 1, 1).data);
+    }, mapPosition(view, ...point));
+
+  expect((await pixel('#earth', world, gulf))[1]).toBeGreaterThan(30);
+  const detail = '#map-detail-layer';
+  const steps = [
+    [world, northAmerica, 'North America'],
+    [northAmerica, unitedStates, 'United States of America'],
+    [unitedStates, florida, 'Florida, United States of America'],
+  ] as const;
+  for (const [from, view, name] of steps) {
+    await snap(page, from, ...land, name);
+    await expect(page.locator(detail)).toBeVisible();
+    await expect.poll(async () => (await pixel(detail, view, gulf))[1]).toBeGreaterThan(30);
+    expect((await pixel(detail, view, shelf))[1]).toBeGreaterThan((await pixel(detail, view, gulf))[1] + 10);
+    expect(await pixel(detail, view, land)).toEqual([2, 5, 20, 255]);
+  }
+});
+
 test('high-resolution NASA detail loads only when zoomed, caches offline, and dims at night', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const tile = await page.evaluate(() => {
     const source = document.createElement('canvas');
@@ -80,7 +135,7 @@ test('high-resolution NASA detail loads only when zoomed, caches offline, and di
 
 test('zoomed night lights use detailed tiles, honor settings, and reuse cached tiles offline', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: true, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: true, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const images = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -140,7 +195,7 @@ test('zoomed night lights use detailed tiles, honor settings, and reuse cached t
 
 test('unavailable detailed night lights fall back to bundled global lights', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: true, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: true, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const images = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -171,7 +226,7 @@ test('unavailable detailed night lights fall back to bundled global lights', asy
 
 test('native regional tiles stay aligned across the antimeridian and reach the South Pole', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const colors = await page.evaluate(() => {
     const source = document.createElement('canvas');

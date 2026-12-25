@@ -14,7 +14,7 @@ A fullscreen world clock that keeps the daylit hemisphere centered as the map ro
 - Smooth blending between twelve NASA monthly Earth textures according to the current date.
 - Night lights and adjustable nighttime terrain brightness. Zoomed terrain is brightened for visibility.
 - Optional high-detail modeled 2025 night lights in zoomed views, with NASA 2016 lights as a fallback where estimates are unavailable. Enable **Estimated high-detail night lights** in About.
-- Experimental ocean-floor relief, sampled from NOAA ETOPO 2022 and switchable in About to compare with the original colors.
+- Blue ocean-floor relief at every zoom level, sampled from NOAA ETOPO 2022.
 - Dots for 47 locations, on by default, with names where they fit and ticking local time on hover or tap.
 - Reported tropical cyclone tracks and automatic, masked infrared animation within NOAA GOES-East or GOES-West coverage.
 - Optional global modeled wind speeds with selected low-pressure centers and UTC analysis time.
@@ -43,7 +43,7 @@ The map uses a 2:1 equirectangular projection, not a 3D globe. It rolls westward
 | Zoomed-region map detail | Native equirectangular NASA GIBS Blue Marble tiles at every zoomed view; 10 m Sentinel-2 at all three Bermuda zoom levels (March 5, 2026) | Static daylight basemaps, not the seasonal blend; offline views use cached tiles or the bundled global textures |
 | Night lights | NASA Black Marble 2016 composite; higher-resolution NASA GIBS tiles in zoomed night views | Not live lights, outages, or historical reconstruction; offline zoom uses cached tiles or bundled global lights |
 | Estimated night-light detail (optional) | MindEarth SUPR-NTL 2025, modeled from NASA Black Marble and Copernicus Sentinel-2, on a roughly 137 m grid at the equator | Inferred, not directly observed or current; finer details may be wrong. No offshore data, Antarctica, or areas with missing input; NASA lights fill gaps where available. |
-| Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief | Static 0.25-degree bathymetry; shading is illustrative, not live ocean conditions |
+| Ocean-floor shading | Sampled NOAA NCEI ETOPO 2022 global relief; water tint applied to zoomed imagery before daylight shading | Static 0.25-degree bathymetry; zooming does not add depth detail, and uncertain coastal pixels retain their original colors |
 | Rendering resolution | WebGL 2 adaptive profile up to 3840 x 1920 | Canvas 2D fallback is 1440 x 720; bundled surface textures are 2048 x 1024 |
 | Tropical cyclones | Latest reported position and, on selection, reported positions from the last 48 hours | NASA EONET can be incomplete or delayed; tracks are not storm footprints, forecasts, or warnings |
 | Weather systems (off by default) | Latest usable NOAA GFS zero-hour analysis | Global modeled 10 m winds and selected lows, not gusts, official storm identifications, fronts, or warnings |

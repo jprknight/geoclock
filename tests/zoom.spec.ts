@@ -20,10 +20,10 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
       );
     }
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-      lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+      lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     })));
     await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
-    const png = await page.evaluate(() => {
+    const [png, transparentRelief] = await page.evaluate(() => {
       const tile = document.createElement('canvas');
       tile.width = 64;
       tile.height = 32;
@@ -32,10 +32,14 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
       ctx.fillRect(0, 0, 64, 32);
       ctx.fillStyle = '#0000ff';
       ctx.fillRect(44, 16, 16, 8);
-      return tile.toDataURL().split(',')[1];
+      const surface = tile.toDataURL().split(',')[1];
+      ctx.clearRect(0, 0, tile.width, tile.height);
+      return [surface, tile.toDataURL().split(',')[1]];
     });
     await page.route(/\/textures\/\d{2}\.jpg$/, (route) =>
       route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') }));
+    await page.route('**/textures/ocean-relief.png', (route) =>
+      route.fulfill({ contentType: 'image/png', body: Buffer.from(transparentRelief, 'base64') }));
     const instant = new Date('2026-03-20T12:00:00Z');
     await page.clock.setFixedTime(instant);
     await page.goto('./');
@@ -94,7 +98,7 @@ for (const backend of ['WebGL 2', 'Canvas 2D']) {
 
 test('snaps to country and subdivision views with solid outlines and dotted internal borders', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T18:00:00Z');
@@ -138,7 +142,7 @@ test('snaps to country and subdivision views with solid outlines and dotted inte
 
 test('country outlines cross the antimeridian without a false border along it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   await page.route('**/geography/countries.json', (route) => route.fulfill({ json: [{
@@ -167,7 +171,7 @@ for (const [name, view, longitude, latitude, territory, names] of [
 ] as const) {
   test(`snaps to ${name} and then ${territory}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-      lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+      lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
     })));
     await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
     const instant = new Date('2026-03-20T18:00:00Z');
@@ -203,7 +207,7 @@ for (const [name, view, longitude, latitude, territory, names] of [
 
 test('keeps Bermuda borderless until parish zoom while preserving its regional name', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));
@@ -227,7 +231,7 @@ test('keeps Bermuda borderless until parish zoom while preserving its regional n
 
 test('reports missing boundaries, retries, and uses the geographic region of overseas land', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const instant = new Date('2026-03-20T18:00:00Z');
   await page.clock.setFixedTime(instant);
@@ -243,7 +247,7 @@ test('reports missing boundaries, retries, and uses the geographic region of ove
 
 test('snaps to a first-level subdivision outside North America', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
@@ -261,7 +265,7 @@ test('snaps to a first-level subdivision outside North America', async ({ page }
 
 test('France snaps to its European land rather than the Atlantic', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
@@ -279,7 +283,7 @@ test('France snaps to its European land rather than the Atlantic', async ({ page
 
 test('Portugal snaps to the mainland instead of centering between islands', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   await page.route(blueMarbleTiles, (route) => route.fulfill({ status: 404 }));
   const instant = new Date('2026-03-20T12:00:00Z');
@@ -296,7 +300,7 @@ test('Portugal snaps to the mainland instead of centering between islands', asyn
 
 async function gesturePoint(page: Page) {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
-    lights: false, cities: false, oceanRelief: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    lights: false, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
   })));
   const instant = new Date('2026-03-20T18:00:00Z');
   await page.clock.setFixedTime(instant);
