@@ -378,6 +378,14 @@ export function initMapDetail(canvas: HTMLCanvasElement) {
     } else {
       estimated.stop();
     }
+    if (target?.kind === 'subdivision') {
+      const pixels = lightsContext.getImageData(0, 0, lightsCanvas.width, lightsCanvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        pixels.data[i + 1] *= 0.88;
+        pixels.data[i + 2] *= 0.55;
+      }
+      lightsContext.putImageData(pixels, 0, 0);
+    }
     for (let i = 3; i < data.data.length; i += 4) {
       data.data[i] = Math.round(data.data[i] / (1 - surfaceBrightness) * 0.9);
     }

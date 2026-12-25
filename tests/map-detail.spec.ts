@@ -193,6 +193,59 @@ test('zoomed night lights use detailed tiles, honor settings, and reuse cached t
   expect(requests).toHaveLength(count);
 });
 
+for (const fallback of [false, true]) {
+  test(`subdivision lights are warm while country colors stay unchanged (${fallback ? 'global fallback' : 'NASA tiles'})`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
+      lights: true, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
+    })));
+    const images = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const ctx = canvas.getContext('2d')!;
+      return ['#000000', '#ffffff'].map((color) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 512, 512);
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+    });
+    await page.route(blueMarbleTiles, (route) =>
+      route.fulfill({ contentType: 'image/png', body: Buffer.from(images[0], 'base64') }));
+    await page.route(nightLightTiles, (route) => fallback
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ contentType: 'image/png', body: Buffer.from(images[1], 'base64') }));
+    await page.route('**/textures/night.jpg', (route) =>
+      route.fulfill({ contentType: 'image/png', body: Buffer.from(images[1], 'base64') }));
+    const instant = new Date('2026-03-21T06:00:00Z');
+    await page.clock.setFixedTime(instant);
+    await page.goto('./');
+    await expect(page.locator('#loading')).toBeHidden();
+    await snap(page, { longitude: solarPosition(instant).longitude, latitude: 0, zoom: 1 }, -81.65, 28.5, 'North America');
+    await snap(page, northAmerica, -81.65, 28.5, 'United States of America');
+    const detail = page.locator('#map-detail-layer');
+    const pixel = () => detail.evaluate((canvas: HTMLCanvasElement) =>
+      Array.from(canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data));
+    if (fallback) await expect(page.locator('#map-detail-status')).toContainText('Detailed night lights unavailable; using global lights.');
+    await expect.poll(async () => {
+      const [red, green, blue] = await pixel();
+      return red > 220 && red === green && green === blue;
+    }).toBe(true);
+    await snap(page, unitedStates, -81.65, 28.5, 'Florida, United States of America');
+    if (fallback) await expect(page.locator('#map-detail-status')).toContainText('Detailed night lights unavailable; using global lights.');
+    const warm = async () => {
+      const [red, green, blue] = await pixel();
+      return red > 220 && green > 180 && green < red && blue > 110 && blue < green - 50;
+    };
+    await expect.poll(warm).toBe(true);
+    await page.locator('#lights-toggle').uncheck();
+    await expect.poll(pixel).toEqual([0, 0, 0, 255]);
+    await page.locator('#lights-toggle').check();
+    await expect.poll(warm).toBe(true);
+    await page.clock.setFixedTime(new Date('2026-03-20T18:00:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(pixel).toEqual([0, 0, 0, 255]);
+  });
+}
+
 test('unavailable detailed night lights fall back to bundled global lights', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('earth-settings', JSON.stringify({
     lights: true, cities: false, iss: false, weatherOverlay: 'none', autoHide: false, brightness: 0.1,
