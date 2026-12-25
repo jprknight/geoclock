@@ -4,6 +4,12 @@
 
 A fullscreen world clock that keeps the daylit hemisphere centered as the map rolls. The static GitHub Pages app needs no application server, accounts, API keys, or analytics. Enabled layers contact NOAA GFS for modeled winds, NASA EONET and NOAA GOES-East/West for tropical cyclones, NASA GIBS, NOAA MRMS and Environment and Climate Change Canada for precipitation, and CelesTrak or Where the ISS at? for ISS orbital elements.
 
+## Download GeoClock Local
+
+The first unsigned preview for Windows, macOS, and Linux is available from [GeoClock Local 0.1.0 Preview 1](https://github.com/jprknight/geoclock/releases/tag/launcher-v0.1.0-preview.1). Choose the installer or package for your operating system and CPU from the **Assets** section.
+
+These previews are unsigned. macOS is not notarized, and Windows or Linux security tools may warn before installation.
+
 ## Available now
 
 - Current solar illumination and an illustrative twilight boundary, refreshed every ten seconds.
